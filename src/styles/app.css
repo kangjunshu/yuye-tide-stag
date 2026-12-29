@@ -1,0 +1,885 @@
+:root {
+  --bg: #040812;
+  --text: #f3f7f8;
+  --ink: #142a40;
+  --ink-soft: rgba(20, 42, 64, 0.7);
+  --gold: #dfd098;
+  --gold-soft: rgba(226, 214, 158, 0.88);
+  --yuye-blue: #64a8ff;
+  --celadon: #8fd7d2;
+  --serif-cn: 'Noto Serif SC', 'Songti SC', 'Hiragino Mincho ProN', 'STSong', serif;
+  --serif-en: 'Cormorant Garamond', Georgia, serif;
+  --brush: 'STKaiti', 'Kaiti SC', 'Songti SC', 'Noto Serif SC', serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--serif-cn);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.gallery-shell {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.webgl-host {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+}
+
+.webgl-host:active {
+  cursor: grabbing;
+}
+
+.webgl-host canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* ==================== Top-Left Borderless Gallery Header & Vignette ==================== */
+.corner-header {
+  position: fixed;
+  top: max(22px, env(safe-area-inset-top));
+  left: clamp(22px, 3.2vw, 38px);
+  z-index: 25;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.corner-title {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.34);
+  transition: color 0.5s ease, text-shadow 0.5s ease;
+}
+
+.corner-brand {
+  display: inline-flex;
+  align-items: flex-start;
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+  font-weight: 300;
+  font-size: 17px;
+  letter-spacing: 0.16em;
+  color: rgba(246, 250, 252, 0.94);
+  transition: color 0.5s ease;
+}
+
+.corner-act {
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  color: rgba(235, 244, 248, 0.72);
+  transition: color 0.5s ease;
+}
+
+.yuye-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--yuye-blue);
+  margin-left: 3px;
+  margin-top: 2px;
+}
+
+.gallery-vignette {
+  max-width: 310px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: vignetteFade 0.4s ease both;
+}
+
+.vignette-rule {
+  display: block;
+  width: 24px;
+  height: 1px;
+  background: rgba(223, 208, 152, 0.72);
+  transition: background 0.5s ease;
+}
+
+.vignette-line {
+  font-family: var(--serif-cn);
+  font-size: 14.5px;
+  line-height: 1.82;
+  letter-spacing: 0.05em;
+  color: rgba(244, 248, 250, 0.92);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.52);
+  transition: color 0.5s ease, text-shadow 0.5s ease;
+}
+
+.vignette-cue {
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: rgba(224, 236, 242, 0.58);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
+  transition: color 0.5s ease, text-shadow 0.5s ease;
+}
+
+@keyframes vignetteFade {
+  from { opacity: 0.25; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Adaptive Song-Ink Palette on Bright Winter Day Ch 0 */
+.gallery-shell.is-day .corner-title,
+.gallery-shell.is-day .vignette-line,
+.gallery-shell.is-day .vignette-cue {
+  text-shadow: none;
+}
+
+.gallery-shell.is-day .corner-brand {
+  color: var(--ink);
+}
+
+.gallery-shell.is-day .corner-act {
+  color: var(--ink-soft);
+}
+
+.gallery-shell.is-day .vignette-rule {
+  background: rgba(20, 42, 64, 0.42);
+}
+
+.gallery-shell.is-day .vignette-line {
+  color: var(--ink);
+}
+
+.gallery-shell.is-day .vignette-cue {
+  color: var(--ink-soft);
+}
+
+/* ==================== Top-Right Adaptive Minimal Glass Icons ==================== */
+.corner-tools {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  right: clamp(16px, 2.8vw, 30px);
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.corner-tools button {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(244, 249, 252, 0.88);
+  background: rgba(8, 18, 30, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease, transform 0.2s ease;
+}
+
+.gallery-shell.is-day .corner-tools button {
+  color: var(--ink);
+  background: rgba(240, 247, 250, 0.56);
+  border-color: rgba(20, 42, 64, 0.18);
+}
+
+.corner-tools button:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+.gallery-shell.is-day .corner-tools button:hover {
+  background: rgba(255, 255, 255, 0.82);
+  border-color: rgba(20, 42, 64, 0.38);
+}
+
+.corner-tools button.is-active {
+  background: var(--celadon);
+  color: #09131e;
+  border-color: transparent;
+}
+
+/* ==================== Right-Edge Minimal Vertical 7-Dot Chapter Rail ==================== */
+.vertical-rail {
+  position: fixed;
+  right: clamp(16px, 2.4vw, 28px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 24;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.vertical-rail button {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 2px 0;
+}
+
+.vertical-rail button span {
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: rgba(235, 244, 248, 0.78);
+  opacity: 0;
+  transform: translateX(4px);
+  transition: opacity 0.22s ease, transform 0.22s ease, color 0.4s ease;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+}
+
+.gallery-shell.is-day .vertical-rail button span {
+  color: var(--ink);
+  text-shadow: none;
+}
+
+.vertical-rail button i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(240, 246, 250, 0.42);
+  transition: height 0.3s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s ease, box-shadow 0.3s ease;
+}
+
+.gallery-shell.is-day .vertical-rail button i {
+  background: rgba(20, 42, 64, 0.32);
+}
+
+.vertical-rail button:hover span,
+.vertical-rail button.is-active span {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.vertical-rail button.is-active i {
+  height: 18px;
+  background: var(--celadon);
+  box-shadow: 0 0 8px rgba(143, 215, 210, 0.6);
+}
+
+.gallery-shell.is-day .vertical-rail button.is-active i {
+  background: var(--ink);
+  box-shadow: none;
+}
+
+/* ==================== Ch 6 Epilogue Whisper-Light Hairline Links ==================== */
+.epilogue-links {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(30px, env(safe-area-inset-bottom));
+  z-index: 22;
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.epilogue-links button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+  font-size: 12.5px;
+  letter-spacing: 0.14em;
+  color: rgba(242, 232, 192, 0.86);
+  padding-bottom: 3px;
+  border-bottom: 1px solid rgba(242, 232, 192, 0.34);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.72);
+  transition: color 0.2s ease, border-color 0.2s ease;
+  white-space: nowrap;
+}
+
+.epilogue-links button:hover {
+  color: #fff;
+  border-bottom-color: rgba(255, 255, 255, 0.85);
+}
+
+.epilogue-sep {
+  color: rgba(242, 232, 192, 0.42);
+  font-size: 12px;
+}
+
+/* ==================== Warm Song-Paper Editorial Booklet (观潮手记 & 器物志) ==================== */
+.essay-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(5, 11, 20, 0.54);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s ease;
+}
+
+.essay-backdrop.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.essay-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(500px, 100vw);
+  color: #1b2632;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.45), transparent 55%),
+    radial-gradient(circle at 84% 88%, rgba(214, 204, 184, 0.35), transparent 50%),
+    #f4f0e8;
+  border-left: 1px solid rgba(27, 38, 50, 0.12);
+  box-shadow: -24px 0 60px rgba(4, 9, 18, 0.34);
+  display: flex;
+  flex-direction: column;
+  transform: translateX(100%);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  user-select: text;
+}
+
+.essay-drawer.is-open {
+  transform: translateX(0);
+}
+
+.drawer-head {
+  padding: max(28px, env(safe-area-inset-top)) 32px 20px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.drawer-title-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.drawer-seal {
+  display: inline-block;
+  writing-mode: vertical-rl;
+  font-family: var(--serif-cn);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: 0.16em;
+  color: #c83e46;
+  border: 1px solid rgba(200, 62, 70, 0.72);
+  padding: 5px 3px;
+  border-radius: 2px;
+  margin-top: 4px;
+  flex-shrink: 0;
+}
+
+.drawer-head h2 {
+  font-size: 25px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: #18232f;
+}
+
+.drawer-head p {
+  margin-top: 5px;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: #5b6670;
+}
+
+.drawer-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #3f4b56;
+  transition: background 0.2s ease, color 0.2s ease;
+  flex-shrink: 0;
+}
+
+.drawer-close:hover {
+  background: rgba(27, 38, 50, 0.08);
+  color: #111820;
+}
+
+.drawer-tabs {
+  display: flex;
+  gap: 24px;
+  padding: 0 32px;
+  border-bottom: 1px solid rgba(27, 38, 50, 0.12);
+}
+
+.drawer-tabs button {
+  padding: 12px 2px;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: #6c7782;
+  border-bottom: 1.5px solid transparent;
+  margin-bottom: -1px;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.drawer-tabs button.is-active {
+  color: #18232f;
+  border-bottom-color: #2d6e6b;
+}
+
+.drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 28px 32px max(36px, env(safe-area-inset-bottom));
+  scrollbar-width: thin;
+  scrollbar-color: rgba(27, 38, 50, 0.22) transparent;
+}
+
+.drawer-body::-webkit-scrollbar {
+  width: 4px;
+}
+
+.drawer-body::-webkit-scrollbar-thumb {
+  background: rgba(27, 38, 50, 0.2);
+  border-radius: 2px;
+}
+
+.essay-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.essay-section h3 {
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: #265b5b;
+  margin-bottom: 9px;
+}
+
+.essay-section p {
+  font-size: 15.5px;
+  line-height: 2.04;
+  letter-spacing: 0.03em;
+  color: #24303c;
+  text-align: justify;
+}
+
+.essay-colophon {
+  margin-top: 34px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(27, 38, 50, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.colophon-label {
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: #7c848b;
+}
+
+.essay-colophon p {
+  font-size: 13.5px;
+  line-height: 1.8;
+  letter-spacing: 0.06em;
+  color: #46525d;
+}
+
+.essay-colophon em {
+  font-family: var(--serif-en);
+  font-style: normal;
+  font-size: 16px;
+  font-weight: 600;
+  color: #c83e46;
+  padding: 0 2px;
+}
+
+.artifact-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.artifact-row {
+  text-align: left;
+  padding: 18px 4px;
+  border-bottom: 1px solid rgba(27, 38, 50, 0.11);
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  gap: 10px;
+  transition: background 0.2s ease, padding-left 0.2s ease;
+}
+
+.artifact-row:hover {
+  background: rgba(45, 110, 107, 0.055);
+  padding-left: 10px;
+}
+
+.artifact-num {
+  font-family: var(--serif-en);
+  font-size: 14px;
+  color: #8a949d;
+  padding-top: 3px;
+}
+
+.artifact-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.artifact-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.artifact-info h3 {
+  font-size: 16.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #1a2633;
+}
+
+.artifact-ch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  color: #2d6e6b;
+  flex-shrink: 0;
+}
+
+.artifact-mat {
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  color: #6b7680;
+}
+
+.artifact-info p {
+  font-size: 13.5px;
+  line-height: 1.72;
+  color: #3f4b56;
+}
+
+/* ==================== Climax Calligraphy Layer ==================== */
+.typo-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.climax-stage {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(56dvh, 92vw);
+  top: 4%;
+  height: 60%;
+}
+
+.seal-frame {
+  position: absolute;
+  left: 52%;
+  top: 29%;
+  width: 34%;
+  height: auto;
+  will-change: opacity, transform;
+}
+
+.hero-brush {
+  position: absolute;
+  left: 47%;
+  top: 28%;
+  width: 66%;
+  height: auto;
+  filter: drop-shadow(0 6px 26px rgba(0, 0, 0, 0.6));
+  will-change: opacity, transform;
+}
+
+.hero-char {
+  fill: #f8fbfc;
+  font-family: var(--brush);
+  font-weight: 900;
+  font-size: 324px;
+}
+
+.brand-label {
+  position: absolute;
+  left: 74%;
+  top: 19%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
+  will-change: opacity, transform;
+}
+
+.yuye-word {
+  position: relative;
+  display: inline-flex;
+  align-items: flex-start;
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+  font-weight: 300;
+  font-size: clamp(19px, 3vh, 27px);
+  letter-spacing: 0.14em;
+  color: #f4f8fa;
+}
+
+.brand-sub {
+  font-family: var(--serif-en);
+  font-size: clamp(13px, 2vh, 18px);
+  letter-spacing: 0.06em;
+  color: var(--gold);
+}
+
+.stag-label {
+  position: absolute;
+  left: 18%;
+  top: 47%;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--gold);
+  will-change: opacity, transform;
+}
+
+.stag-label > div {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--serif-en);
+  font-size: clamp(16px, 2.5vh, 24px);
+  line-height: 1.08;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.88);
+}
+
+.mini-seal {
+  display: inline-block;
+  writing-mode: vertical-rl;
+  font-size: 11px;
+  line-height: 1.05;
+  letter-spacing: 0.08em;
+  color: #e04654;
+  border: 1px solid rgba(224, 70, 84, 0.85);
+  padding: 3px 2px;
+  border-radius: 2px;
+  margin-top: 2px;
+}
+
+.couplet-block {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 63%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(16px, 2.5vh, 28px);
+  text-align: center;
+}
+
+.couplet-line {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  will-change: opacity, transform;
+}
+
+.cn-row {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cn-row strong {
+  font-family: var(--serif-cn);
+  font-weight: 500;
+  font-size: clamp(19px, 3vh, 28px);
+  letter-spacing: 0.24em;
+  color: #f3e4a8;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.9);
+}
+
+.round-seal {
+  position: absolute;
+  right: -28px;
+  top: -6px;
+  font-style: normal;
+  font-size: 9px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid #dc3848;
+  color: #dc3848;
+  line-height: 1;
+}
+
+.couplet-line p {
+  font-family: var(--serif-en);
+  font-size: clamp(14px, 2.15vh, 20px);
+  letter-spacing: 0.04em;
+  color: var(--gold-soft);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+}
+
+.orbit-hint {
+  position: fixed;
+  top: max(68px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 24;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(6, 12, 24, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(12px);
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+  font-size: 12px;
+  color: rgba(242, 247, 248, 0.9);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.whisper-line {
+  position: fixed;
+  bottom: max(32px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 23;
+  font-family: var(--serif-cn);
+  font-size: 13.5px;
+  letter-spacing: 0.16em;
+  color: rgba(244, 248, 250, 0.9);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.72);
+  pointer-events: none;
+  white-space: nowrap;
+  animation: whisperFade 3s ease forwards;
+}
+
+.gallery-shell.is-day .whisper-line {
+  color: var(--ink);
+  text-shadow: 0 1px 12px rgba(255, 255, 255, 0.72);
+}
+
+.whisper-line.is-low {
+  bottom: max(70px, env(safe-area-inset-bottom));
+}
+
+@keyframes whisperFade {
+  0% { opacity: 0; transform: translate(-50%, 6px); }
+  14% { opacity: 0.95; transform: translate(-50%, 0); }
+  78% { opacity: 0.88; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -4px); }
+}
+
+@media (max-width: 720px) {
+  .corner-header {
+    top: max(18px, env(safe-area-inset-top));
+    left: 18px;
+    gap: 12px;
+  }
+
+  .corner-act {
+    display: none;
+  }
+
+  .gallery-vignette {
+    max-width: 72vw;
+  }
+
+  .vignette-line {
+    font-size: 13.5px;
+    line-height: 1.7;
+  }
+
+  .corner-tools {
+    gap: 5px;
+    right: 14px;
+  }
+
+  .corner-tools button {
+    width: 30px;
+    height: 30px;
+  }
+
+  .vertical-rail {
+    right: 6px;
+    gap: 4px;
+  }
+
+  .vertical-rail button {
+    padding: 5px 6px;
+  }
+
+  .vertical-rail button span {
+    display: none;
+  }
+
+  .drawer-head {
+    padding: max(22px, env(safe-area-inset-top)) 22px 16px;
+  }
+
+  .drawer-tabs {
+    padding: 0 22px;
+  }
+
+  .drawer-body {
+    padding: 22px 22px max(34px, env(safe-area-inset-bottom));
+  }
+
+  .stag-label {
+    left: 10%;
+    top: 39%;
+  }
+
+  .couplet-block {
+    top: 52%;
+    gap: 12px;
+  }
+
+  .brand-label {
+    left: 68%;
+  }
+}
