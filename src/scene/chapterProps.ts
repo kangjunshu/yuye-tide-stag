@@ -1,3 +1,4 @@
+import { batchBlossoms } from './blossomBatch';
 import * as THREE from 'three';
 import { createBlossomPetalTexture } from './textures';
 
@@ -460,6 +461,7 @@ export function buildChapterProps(): ChapterProps {
     { c: twig2, u: 0.68, s: 1.02 }, { c: twig2, u: 0.85, s: 1.1 },
     { c: twig2, u: 0.98, s: 0.98 }, { c: twig2, u: 0.6, s: 0.82 },
   ];
+  const branchFlowers: THREE.Group[] = [];
   blossomCurves.forEach(({ c, u, s }, i) => {
     const pt = c.getPointAt(u);
     pt.y += (i % 2 === 0 ? 1 : -1) * 0.04;
@@ -467,10 +469,11 @@ export function buildChapterProps(): ChapterProps {
     const f = buildCuppedBlossom(petalGeo, boughMats[i % 3], goldMat, boughPearlMat, s);
     f.position.copy(pt);
     f.rotation.set(0.18 + (i % 3) * 0.14, (i % 5) * 0.35 - 0.5, i * 0.4);
-    boughPivot.add(f);
+    branchFlowers.push(f);
     boughAnchors.push(pt.clone());
   });
 
+  batchBlossoms(boughPivot, branchFlowers);
   // 48 gently drifting plum/sakura petals from overhanging bough
   const bpCount = 48;
   const bpMat = new THREE.MeshStandardMaterial({
@@ -637,6 +640,12 @@ export function buildChapterProps(): ChapterProps {
 
   // 36 resting fallen plum & sakura petals lying completely flat on damp river stones & water edge
   const fallenCount = 36;
+  // Reuse twenty petals as four small five-petal plum flowers in the same draw.
+  const plumCount = 4;
+  const plumPose = new THREE.Object3D();
+  const petalSpokes = Array.from({ length: 5 }, (_, k) =>
+    new THREE.Matrix4().makeRotationZ(k * Math.PI * 0.4));
+  const petalMatrix = new THREE.Matrix4();
   const fallenMat = new THREE.MeshStandardMaterial({
     map: createBlossomPetalTexture('blush'),
     emissive: 0xff8ea8,
@@ -645,6 +654,7 @@ export function buildChapterProps(): ChapterProps {
     side: THREE.DoubleSide,
   });
   const fallenInst = new THREE.InstancedMesh(petalGeo, fallenMat, fallenCount);
+  fallenInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   const fr = seededRand(808);
   const fpPalette = [new THREE.Color(0xff94b4), new THREE.Color(0xffd0de), new THREE.Color(0xfff6ee)];
   for (let i = 0; i < fallenCount; i++) {
@@ -836,6 +846,20 @@ export function buildChapterProps(): ChapterProps {
     steppingPathGroup.visible = pathW > 0.02;
     if (steppingPathGroup.visible) {
       steppingPathGroup.position.y = -(1 - pathW) * 0.24;
+      // An eddy lifts each blossom just above the wet stones, then lets it settle.
+      for (let j = 0; j < plumCount; j++) {
+        const [x, z] = stoneSpecs[1 + j * 2];
+        const phase = clock * (0.92 + j * 0.06) + j * 4.1;
+        const lift = (0.5 - 0.5 * Math.cos(phase)) ** 2;
+        plumPose.position.set(x + 0.16 * Math.sin(phase), -2.625 + 0.38 * lift, z + 0.10 * Math.cos(phase));
+        plumPose.rotation.set(-1.36 + lift * 0.94, 0.24 * Math.sin(phase), phase * 0.5);
+        plumPose.scale.setScalar((0.68 + lift * 0.25) * pathW);
+        plumPose.updateMatrix();
+        for (let k = 0; k < 5; k++) {
+          fallenInst.setMatrixAt(j * 5 + k, petalMatrix.multiplyMatrices(plumPose.matrix, petalSpokes[k]));
+        }
+      }
+      fallenInst.instanceMatrix.needsUpdate = true;
     }
 
     // Ch 4: 14 GPU-Instanced Sculpted Lotus Lanterns floating on the visible river

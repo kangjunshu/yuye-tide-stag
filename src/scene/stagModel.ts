@@ -1,3 +1,4 @@
+import { batchBlossoms } from './blossomBatch';
 import * as THREE from 'three';
 import {
   createBlossomPetalTexture,
@@ -531,6 +532,7 @@ export function buildCeladonStag(): StagRig {
   };
   addAntler(-1);
   addAntler(1);
+  const syncCrown = batchBlossoms(headGroup, flowerGroups, true);
 
   // ---- 36 Delicate Floating Golden-Blush Crown Pollen & Dew Micro-Sparks ----
   const dewCount = 36;
@@ -923,6 +925,7 @@ export function buildCeladonStag(): StagRig {
       );
     });
 
+    syncCrown();
     // Skip all 280 frost matrix updates completely when melted!
     const frostVis = pose.frostCover * (1 - manEnv * 0.75);
     if (frostVis < 0.04) {

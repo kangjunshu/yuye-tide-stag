@@ -302,6 +302,8 @@ export class TideStage {
   private currentFps = 60;
 
   // Smooth damped chapter visual states
+  private sit = 1;
+  private transitionAge = 1;
   private smoothPhase = 2.2;
   private smoothNight = 0.0;
   private smoothAurora = 0.0;
@@ -363,7 +365,7 @@ export class TideStage {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(w, h);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.02;
+    this.renderer.toneMappingExposure = 1.045;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(this.renderer.domElement);
 
@@ -437,6 +439,8 @@ export class TideStage {
     );
     this.bloomPass.enabled = false;
     this.composer.addPass(this.bloomPass);
+    // addPass resets the bloom buffers to full DPR. Match the resize path at startup.
+    this.bloomPass.setSize(Math.max(1, Math.floor(w * 0.75)), Math.max(1, Math.floor(h * 0.75)));
     this.composer.addPass(new OutputPass());
 
     this.renderer.domElement.addEventListener('pointerdown', this.handlePointerDown);
@@ -599,6 +603,7 @@ export class TideStage {
   public setChapter(idx: number, instant = false): void {
     const nextIdx = Math.max(0, Math.min(CHAPTER_TARGETS.length - 1, idx));
     const prevIdx = this.chapterIdx;
+    if (prevIdx !== nextIdx) this.transitionAge = 0;
     this.chapterIdx = nextIdx;
     this.guideActive = false;
     this.customWalkOverride = null;
@@ -616,6 +621,8 @@ export class TideStage {
     if (instant) {
       const target = CHAPTER_TARGETS[nextIdx];
       const isNarrow = this.camera.aspect < 0.85;
+      this.transitionAge = 1;
+      this.sit = target.sit;
       this.smoothPhase = target.phase;
       this.smoothNight = target.night;
       this.smoothAurora = target.aurora;
@@ -647,9 +654,9 @@ export class TideStage {
     if (enabled) {
       this.controls.target.set(this.stagPos.x, -1.35, this.stagPos.y);
     } else {
-      const target = CHAPTER_TARGETS[this.chapterIdx];
-      const isNarrow = this.camera.aspect < 0.85;
-      this.controls.target.set(...(isNarrow ? target.camTargetMobile : target.camTarget));
+      this.smoothCamPos.copy(this.camera.position);
+      this.smoothCamTarget.copy(this.controls.target);
+      this.transitionAge = 0;
     }
   }
 
@@ -660,9 +667,10 @@ export class TideStage {
   private applyScene(dt: number): void {
     const tgt = CHAPTER_TARGETS[this.chapterIdx];
     const isNarrow = this.camera.aspect < 0.85;
-    const damp = Math.min(1, dt * 1.9);
+    const damp = -Math.expm1(-dt * 1.95);
+    const propDamp = -Math.expm1(-dt * 2.45);
 
-    this.smoothPhase += (tgt.phase - this.smoothPhase) * Math.min(1, dt * 1.55);
+    this.smoothPhase += (tgt.phase - this.smoothPhase) * -Math.expm1(-dt * 1.58);
     this.smoothNight += (tgt.night - this.smoothNight) * damp;
     this.smoothAurora += (tgt.aurora - this.smoothAurora) * damp;
     this.smoothBloom += (tgt.bloom - this.smoothBloom) * damp;
@@ -670,30 +678,28 @@ export class TideStage {
     this.smoothLanternGlow += (tgt.lanternGlow - this.smoothLanternGlow) * damp;
     this.smoothBlossom += (tgt.blossom - this.smoothBlossom) * damp;
     this.smoothFrost += (tgt.frost - this.smoothFrost) * damp;
-    this.smoothClimax += (tgt.climax - this.smoothClimax) * Math.min(1, dt * 2.1);
+    this.smoothClimax += (tgt.climax - this.smoothClimax) * -Math.expm1(-dt * 2.14);
 
     for (let i = 0; i < CHAPTER_TARGETS.length; i++) {
       const goal = i === this.chapterIdx ? 1 : 0;
-      this.propWeights[i] += (goal - this.propWeights[i]) * Math.min(1, dt * 2.4);
+      this.propWeights[i] += (goal - this.propWeights[i]) * propDamp;
     }
 
     this.skyUniforms.uNight.value = this.smoothNight;
     // Skip bloom completely in bright daytime Ch 0!
     this.bloomPass.enabled = this.smoothBloom > 0.04;
-    this.bloomPass.strength = this.smoothBloom;
+    // Fade in the existing highlight pass at its activation threshold.
+    this.bloomPass.strength = this.smoothBloom * 1.08 *
+      THREE.MathUtils.smoothstep(this.smoothBloom, 0.04, 0.10);
     this.scene.environmentIntensity = 0.36 - this.smoothNight * 0.12;
     this.lanternLight.intensity = 0.28 + this.smoothLanternGlow * 0.72;
 
+    const w = this.propWeights;
     const latticeShimmer =
-      this.chapterIdx === 0
-        ? Math.sin(this.clock * 0.55) * 0.55
-        : this.chapterIdx === 1
-          ? Math.sin(this.clock * 0.6) * 0.65
-          : this.chapterIdx === 2
-            ? Math.sin(this.clock * 0.65) * 1.1
-            : this.chapterIdx === 3
-              ? Math.sin(this.clock * 0.45) * 0.25
-              : 0;
+      w[0] * Math.sin(this.clock * 0.55) * 0.55 +
+      w[1] * Math.sin(this.clock * 0.60) * 0.65 +
+      w[2] * Math.sin(this.clock * 0.65) * 1.10 +
+      w[3] * Math.sin(this.clock * 0.45) * 0.25;
     this.lattice.update(Math.max(0.4, this.smoothPhase + latticeShimmer));
     this.frostGround.update(this.smoothPhase);
     this.mirror.update(this.clock, dt, this.smoothMirror, this.smoothLanternGlow);
@@ -722,6 +728,7 @@ export class TideStage {
       destSit = 0;
     }
 
+    this.sit += (destSit - this.sit) * -Math.expm1(-dt * 4.2);
     const dx = destX - this.stagPos.x;
     const dz = destZ - this.stagPos.y;
     const dist = Math.hypot(dx, dz);
@@ -729,7 +736,12 @@ export class TideStage {
     let walkSpeed = 0;
     let headLookYaw = 0;
 
-    if (dist > 0.06 && destSit < 0.5) {
+    if (destSit > 0.5) {
+      // Settle back onto the original resting spot even after a long walk.
+      const settle = -Math.expm1(-dt * 3.2);
+      this.stagPos.x += dx * settle;
+      this.stagPos.y += dz * settle;
+    } else if (dist > 0.06 && this.sit < 0.5) {
       const moveSpeed = this.guideActive ? 1.5 : 0.88;
       const step = Math.min(dist, moveSpeed * dt);
       this.stagPos.x += (dx / dist) * step;
@@ -749,11 +761,11 @@ export class TideStage {
           0x9beee8
         );
       }
-    } else if (this.guideActive) {
+    } else if (this.guideActive && dist <= 0.06) {
       sniffDip = 0.65;
       headLookYaw = 0.16 * Math.sin(this.clock * 1.4);
       this.guideStayTimer -= dt;
-      if (this.guideStayTimer < 3.85 && this.guideStayTimer > 3.75) {
+      if (this.guideStayTimer < 3.85 && this.guideStayTimer + dt >= 3.85) {
         this.stag.showerPetals(0.65);
       }
       if (this.guideStayTimer <= 0) {
@@ -765,7 +777,7 @@ export class TideStage {
     let yawDiff = targetYaw - this.stagYaw;
     while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
     while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
-    this.stagYaw += yawDiff * Math.min(1, dt * 3.6);
+    this.stagYaw += yawDiff * -Math.expm1(-dt * 3.7);
 
     const manualAge = performance.now() / 1000 - this.manualShakeAt;
     const jumpAge = performance.now() / 1000 - this.manualJumpAt;
@@ -775,7 +787,7 @@ export class TideStage {
     this.stag.root.rotation.y = this.stagYaw;
 
     this.stag.update(this.clock, dt, manualAge, {
-      sitBlend: destSit,
+      sitBlend: THREE.MathUtils.smoothstep(this.sit, 0, 1),
       walkPhase: this.walkPhase,
       walkSpeed,
       jumpHeight: manualJump,
@@ -829,8 +841,11 @@ export class TideStage {
       this.desiredCamPos.y += this.pointerNDC.y * 0.14;
       this.desiredCamTarget.set(...(isNarrow ? tgt.camTargetMobile : tgt.camTarget));
 
-      this.smoothCamPos.lerp(this.desiredCamPos, Math.min(1, dt * 2.2));
-      this.smoothCamTarget.lerp(this.desiredCamTarget, Math.min(1, dt * 2.2));
+      this.transitionAge += dt;
+      const ease = THREE.MathUtils.smoothstep(this.transitionAge, 0, 0.23);
+      const follow = -Math.expm1(-dt * (0.42 + 2.06 * ease));
+      this.smoothCamPos.lerp(this.desiredCamPos, follow);
+      this.smoothCamTarget.lerp(this.desiredCamTarget, follow);
       this.camera.position.copy(this.smoothCamPos);
       this.controls.target.copy(this.smoothCamTarget);
     }
