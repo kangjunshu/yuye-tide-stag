@@ -8,7 +8,7 @@ function makeCanvas(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, 
   draw(ctx, w, h);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -20,7 +20,7 @@ function makeLinearCanvas(w: number, h: number, draw: (ctx: CanvasRenderingConte
   draw(ctx, w, h);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.NoColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -114,9 +114,9 @@ function drawCrackleAndGold(
   }
 }
 
-/** Song Dynasty Ru-ware sky-celadon porcelain texture (right-sized 768×768 for lower VRAM) */
+/** Song Dynasty Ru-ware sky-celadon porcelain texture (full crisp 1024×1024 + subtle gold-dust glaze flecks) */
 export function createCeladonAlbedo(): THREE.CanvasTexture {
-  const tex = makeCanvas(768, 768, (ctx, w, h) => {
+  const tex = makeCanvas(1024, 1024, (ctx, w, h) => {
     const sc = w / 1024;
     const g = ctx.createLinearGradient(0, 0, w, h);
     g.addColorStop(0, '#ebf5f2');
@@ -153,15 +153,27 @@ export function createCeladonAlbedo(): THREE.CanvasTexture {
     }
 
     drawCrackleAndGold(ctx, w, h, 'albedo');
+
+    // Subtle delicate mineral & gold-dust speckles embedded in the glaze
+    const fleckRand = seededRand(1211);
+    for (let i = 0; i < 180; i++) {
+      const fx = fleckRand() * w;
+      const fy = fleckRand() * h;
+      const fr = 0.8 + fleckRand() * 1.6;
+      ctx.fillStyle = i % 5 === 0 ? 'rgba(226, 192, 112, 0.32)' : 'rgba(255, 255, 252, 0.28)';
+      ctx.beginPath();
+      ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+      ctx.fill();
+    }
   });
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   return tex;
 }
 
-/** Matching celadon ice-crackle relief bump map (right-sized 512×512) */
+/** Matching celadon ice-crackle relief bump map (full crisp 1024×1024) */
 export function createCeladonBump(): THREE.CanvasTexture {
-  const tex = makeLinearCanvas(512, 512, (ctx, w, h) => {
+  const tex = makeLinearCanvas(1024, 1024, (ctx, w, h) => {
     ctx.fillStyle = '#999999';
     ctx.fillRect(0, 0, w, h);
     drawCrackleAndGold(ctx, w, h, 'bump');
@@ -171,9 +183,9 @@ export function createCeladonBump(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Matching roughness map (right-sized 512×512) */
+/** Matching roughness map (full crisp 1024×1024) */
 export function createCeladonRoughness(): THREE.CanvasTexture {
-  const tex = makeLinearCanvas(512, 512, (ctx, w, h) => {
+  const tex = makeLinearCanvas(1024, 1024, (ctx, w, h) => {
     ctx.fillStyle = '#343434';
     ctx.fillRect(0, 0, w, h);
     drawCrackleAndGold(ctx, w, h, 'roughness');
@@ -183,9 +195,9 @@ export function createCeladonRoughness(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Deep Song indigo & crisp gold-thread Seigaiha ocean wave mantle tapestry (512×512) */
+/** Deep Song indigo & crisp gold-thread Seigaiha ocean wave mantle tapestry (1024×1024) */
 export function createWaveMantleTexture(): THREE.CanvasTexture {
-  return makeCanvas(512, 512, (ctx, w, h) => {
+  return makeCanvas(1024, 1024, (ctx, w, h) => {
     const sc = w / 1024;
     const bg = ctx.createLinearGradient(0, 0, w, h);
     bg.addColorStop(0, '#0e2746');
@@ -270,9 +282,9 @@ export function createJadePlaqueTexture(char: string): THREE.CanvasTexture {
   });
 }
 
-/** Original 6-point crystalline frost porcelain tile (384×384 right-sized) */
+/** Original 6-point crystalline frost porcelain tile (full crisp 512×512) */
 export function createFrostTileTexture(hero = false): THREE.CanvasTexture {
-  return makeCanvas(384, 384, (ctx, w, h) => {
+  return makeCanvas(512, 512, (ctx, w, h) => {
     const sc = w / 512;
     const cx = w / 2;
     const cy = h / 2;
@@ -342,9 +354,9 @@ export function createFrostTileTexture(hero = false): THREE.CanvasTexture {
   });
 }
 
-/** Original Octagonal Deep-Teal & Emerald-Gold Ocean Star Lattice Tile (384×384 right-sized) */
+/** Original Octagonal Deep-Teal & Emerald-Gold Ocean Star Lattice Tile (full crisp 512×512) */
 export function createOceanStarTileTexture(hero = false): THREE.CanvasTexture {
-  return makeCanvas(384, 384, (ctx, w, h) => {
+  return makeCanvas(512, 512, (ctx, w, h) => {
     const sc = w / 512;
     const cx = w / 2;
     const cy = h / 2;
@@ -392,9 +404,9 @@ export function createOceanStarTileTexture(hero = false): THREE.CanvasTexture {
   });
 }
 
-/** Delicate 4-ray crescent gold star spark for interstitial grid nodes */
+/** Delicate 4-ray crescent gold star spark for interstitial grid nodes (256×256) */
 export function createGoldStarTexture(): THREE.CanvasTexture {
-  return makeCanvas(192, 192, (ctx, w, h) => {
+  return makeCanvas(256, 256, (ctx, w, h) => {
     const sc = w / 256;
     const cx = w / 2;
     const cy = h / 2;
@@ -436,5 +448,86 @@ export function createSongSeaBackdrop(): THREE.CanvasTexture {
     g.addColorStop(1, '#e6f1f2');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
+  });
+}
+
+/**
+ * Delicate botanical porcelain-watercolor sakura / plum petal texture (`256×256`):
+ * Warm tinted throat -> soft petal gradient -> translucent luminous rim,
+ * with hairline radiating veins and tender golden / blush-pearl micro-speckles!
+ */
+export function createBlossomPetalTexture(variant: 'pink' | 'blush' | 'moon'): THREE.CanvasTexture {
+  const seed = variant === 'pink' ? 311 : variant === 'blush' ? 523 : 739;
+  return makeCanvas(256, 256, (ctx, w, h) => {
+    // Remember CanvasTexture flips Y by default: y = h is UV v = 0 (petal base/throat), y = 0 is v = 1 (notched tip)
+    const g = ctx.createLinearGradient(0, h, 0, 0);
+    if (variant === 'pink') {
+      g.addColorStop(0, '#df4f7a');
+      g.addColorStop(0.32, '#f984a8');
+      g.addColorStop(0.72, '#ffc3d6');
+      g.addColorStop(1, '#fff3f6');
+    } else if (variant === 'blush') {
+      g.addColorStop(0, '#ea7fa0');
+      g.addColorStop(0.35, '#ffb7cd');
+      g.addColorStop(0.75, '#ffe3ec');
+      g.addColorStop(1, '#fffbf9');
+    } else {
+      g.addColorStop(0, '#edd092');
+      g.addColorStop(0.32, '#f9ecd2');
+      g.addColorStop(0.7, '#fffbf2');
+      g.addColorStop(1, '#ffffff');
+    }
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+
+    // Hairline translucent radiating botanical veins from base toward notched edge
+    ctx.lineCap = 'round';
+    for (let i = -3; i <= 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(w * 0.5, h);
+      const ctrlX = w * 0.5 + i * 24;
+      const endX = w * 0.5 + i * 38;
+      ctx.quadraticCurveTo(ctrlX, h * 0.52, endX, h * 0.08);
+      ctx.strokeStyle =
+        variant === 'moon'
+          ? 'rgba(226, 198, 138, 0.24)'
+          : 'rgba(204, 72, 114, 0.22)';
+      ctx.lineWidth = i === 0 ? 2.4 : 1.3;
+      ctx.stroke();
+    }
+
+    // Tender golden & blush-pearl speckles near throat and gently scattering outward
+    const r = seededRand(seed);
+    for (let i = 0; i < 64; i++) {
+      const spreadY = Math.pow(r(), 1.35); // denser near throat (v = 0)
+      const py = h * (0.94 - spreadY * 0.78);
+      const spreadW = 0.16 + spreadY * 0.62;
+      const px = w * (0.5 + (r() - 0.5) * spreadW);
+      const rad = 1.4 + r() * (spreadY < 0.35 ? 3.2 : 2.1);
+
+      const isGold = i % 3 === 0;
+      const isDeep = i % 4 === 1;
+      if (isGold) {
+        ctx.fillStyle = variant === 'moon' ? 'rgba(222, 174, 78, 0.72)' : 'rgba(255, 224, 146, 0.78)';
+      } else if (isDeep) {
+        ctx.fillStyle = variant === 'moon' ? 'rgba(232, 196, 146, 0.55)' : 'rgba(202, 56, 102, 0.42)';
+      } else {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+      }
+      ctx.beginPath();
+      ctx.arc(px, py, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Soft pearl dew highlight dots along the outer petal lobe
+    for (let i = 0; i < 14; i++) {
+      const px = w * (0.2 + r() * 0.6);
+      const py = h * (0.1 + r() * 0.28);
+      const rad = 1.5 + r() * 2.2;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
+      ctx.beginPath();
+      ctx.arc(px, py, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
   });
 }

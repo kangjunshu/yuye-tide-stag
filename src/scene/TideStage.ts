@@ -360,7 +360,7 @@ export class TideStage {
     this.camera.position.copy(this.smoothCamPos);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(w, h);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.02;
@@ -428,9 +428,9 @@ export class TideStage {
 
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    // Half-resolution bloom for silky GPU performance (and completely disabled in bright Ch 0!)
+    // Balanced 0.75× resolution bloom: crisp stamen/aurora highlights while saving ~44% bloom fillrate
     this.bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5))),
+      new THREE.Vector2(Math.max(1, Math.floor(w * 0.75)), Math.max(1, Math.floor(h * 0.75))),
       0.0,
       0.28,
       0.94
@@ -476,7 +476,7 @@ export class TideStage {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
     this.composer.setSize(w, h);
-    this.bloomPass.setSize(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5)));
+    this.bloomPass.setSize(Math.max(1, Math.floor(w * 0.75)), Math.max(1, Math.floor(h * 0.75)));
     this.updateStagScale(w / h);
   };
 

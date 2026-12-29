@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  createBlossomPetalTexture,
   createCeladonAlbedo,
   createCeladonBump,
   createCeladonRoughness,
@@ -185,13 +186,15 @@ function buildNotchedSakuraPetalGeo(): THREE.BufferGeometry {
   s.lineTo(0, 0.102); // classic cherry-blossom notch
   s.lineTo(0.018, 0.118);
   s.bezierCurveTo(0.056, 0.088, 0.044, 0.028, 0, 0);
-  const geo = new THREE.ShapeGeometry(s, 8);
-  // Subtle organic cupping for light catch
+  const geo = new THREE.ShapeGeometry(s, 10);
   const pos = geo.attributes.position as THREE.BufferAttribute;
+  const uv = geo.attributes.uv as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) {
     const px = pos.getX(i);
     const py = pos.getY(i);
-    pos.setZ(i, (px * px * 2.4 + py * py * 0.45));
+    pos.setZ(i, px * px * 2.5 + py * py * 0.45);
+    // Clean normalized UVs: u = 0..1 across width, v = 0..1 base throat -> notched tip
+    uv.setXY(i, clamp01(px / 0.116 + 0.5), clamp01(py / 0.12));
   }
   geo.computeVertexNormals();
   return geo;
@@ -201,6 +204,7 @@ function buildSakuraBlossom(
   petalGeo: THREE.BufferGeometry,
   petalMat: THREE.Material,
   stamenMat: THREE.Material,
+  pearlMat: THREE.Material,
   scale = 1.0
 ): THREE.Group {
   const g = new THREE.Group();
@@ -210,15 +214,27 @@ function buildSakuraBlossom(
     p.rotation.x = 0.34;
     g.add(p);
   }
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), stamenMat);
-  core.position.z = 0.016;
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.019, 10, 8), stamenMat);
+  core.position.z = 0.018;
   g.add(core);
-  // Tiny delicate golden stamen pearls
-  for (let i = 0; i < 5; i++) {
-    const a = (i * Math.PI * 2) / 5 + 0.3;
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.01, 6, 6), stamenMat);
-    dot.position.set(Math.cos(a) * 0.036, Math.sin(a) * 0.036, 0.032);
-    g.add(dot);
+
+  // Refined 7-stamen golden filament crown with luminous pearl-gold anthers
+  const filGeo = new THREE.CylinderGeometry(0.0022, 0.0018, 0.042, 5);
+  const antherGeo = new THREE.SphereGeometry(0.0085, 8, 6);
+  for (let i = 0; i < 7; i++) {
+    const a = (i * Math.PI * 2) / 7 + 0.18;
+    const rad = i % 2 === 0 ? 0.036 : 0.025;
+    const h = i % 2 === 0 ? 0.038 : 0.048;
+
+    const fil = new THREE.Mesh(filGeo, stamenMat);
+    fil.position.set(Math.cos(a) * rad * 0.55, Math.sin(a) * rad * 0.55, h * 0.5);
+    fil.rotation.x = Math.PI * 0.5 - Math.sin(a) * 0.32;
+    fil.rotation.z = -Math.cos(a) * 0.32;
+    g.add(fil);
+
+    const anther = new THREE.Mesh(antherGeo, pearlMat);
+    anther.position.set(Math.cos(a) * rad, Math.sin(a) * rad, h);
+    g.add(anther);
   }
   g.scale.setScalar(scale);
   return g;
@@ -246,18 +262,18 @@ export function buildCeladonStag(): StagRig {
     color: 0xecf6f3,
     map: albedo,
     bumpMap: bump,
-    bumpScale: 0.018,
-    roughness: 0.24,
+    bumpScale: 0.02,
+    roughness: 0.22,
     roughnessMap,
     metalness: 0.03,
-    clearcoat: 0.86,
-    clearcoatRoughness: 0.12,
-    sheen: 0.42,
-    sheenRoughness: 0.45,
+    clearcoat: 0.92,
+    clearcoatRoughness: 0.09,
+    sheen: 0.44,
+    sheenRoughness: 0.42,
     sheenColor: new THREE.Color(0xd2f4ec),
     ior: 1.54,
-    reflectivity: 0.72,
-    iridescence: 0.22,
+    reflectivity: 0.78,
+    iridescence: 0.24,
     iridescenceIOR: 1.38,
   });
 
@@ -418,29 +434,34 @@ export function buildCeladonStag(): StagRig {
   const leftEar = buildEar(-1);
   const rightEar = buildEar(1);
 
-  // ---- 24K Gilded Branching Antlers & 22 Notched 5-Petal Sakura Blossoms ----
+  // ---- 24K Gilded Branching Antlers & 22 Spotted Watercolor 5-Petal Sakura Blossoms ----
   const notchedPetalGeo = buildNotchedSakuraPetalGeo();
+  const pinkTex = createBlossomPetalTexture('pink');
+  const blushTex = createBlossomPetalTexture('blush');
+  const moonTex = createBlossomPetalTexture('moon');
+
   const pinkPetalMat = new THREE.MeshStandardMaterial({
-    color: 0xff9eb8,
-    emissive: 0xff628c,
-    emissiveIntensity: 0.28,
-    roughness: 0.34,
-    side: THREE.DoubleSide,
-  });
-  const blushPetalMat = new THREE.MeshStandardMaterial({
-    color: 0xffd9e4,
-    emissive: 0xff9ab6,
+    map: pinkTex,
+    emissive: 0xff6b94,
     emissiveIntensity: 0.22,
     roughness: 0.34,
     side: THREE.DoubleSide,
   });
-  const moonPetalMat = new THREE.MeshStandardMaterial({
-    color: 0xfff8f0,
-    emissive: 0xffe4aa,
-    emissiveIntensity: 0.24,
+  const blushPetalMat = new THREE.MeshStandardMaterial({
+    map: blushTex,
+    emissive: 0xffa6be,
+    emissiveIntensity: 0.2,
     roughness: 0.34,
     side: THREE.DoubleSide,
   });
+  const moonPetalMat = new THREE.MeshStandardMaterial({
+    map: moonTex,
+    emissive: 0xffe4aa,
+    emissiveIntensity: 0.22,
+    roughness: 0.34,
+    side: THREE.DoubleSide,
+  });
+  const pearlAntherMat = new THREE.MeshBasicMaterial({ color: 0xfff0c2 });
   const flowerMats = [pinkPetalMat, blushPetalMat, moonPetalMat];
 
   const flowerGroups: THREE.Group[] = [];
@@ -498,7 +519,7 @@ export function buildCeladonStag(): StagRig {
       { p: [side * 0.86, 1.44, -0.14], s: 0.84, rot: [0.24, side * 0.92, -0.08] },
     ];
     budSpecs.forEach(({ p, s, rot }, idx) => {
-      const f = buildSakuraBlossom(notchedPetalGeo, flowerMats[(idx + (side > 0 ? 1 : 0)) % 3], goldMat, s);
+      const f = buildSakuraBlossom(notchedPetalGeo, flowerMats[(idx + (side > 0 ? 1 : 0)) % 3], goldMat, pearlAntherMat, s);
       f.position.set(...p);
       f.rotation.set(...rot);
       headGroup.add(f);
@@ -510,6 +531,69 @@ export function buildCeladonStag(): StagRig {
   };
   addAntler(-1);
   addAntler(1);
+
+  // ---- 36 Delicate Floating Golden-Blush Crown Pollen & Dew Micro-Sparks ----
+  const dewCount = 36;
+  const dewPos = new Float32Array(dewCount * 3);
+  const dewSeed = new Float32Array(dewCount * 3);
+  const dr = seededRand(1618);
+  for (let i = 0; i < dewCount; i++) {
+    const a = blossomAnchors[i % blossomAnchors.length];
+    dewPos[i * 3] = a.x + (dr() - 0.5) * 0.28;
+    dewPos[i * 3 + 1] = a.y + (dr() - 0.5) * 0.24;
+    dewPos[i * 3 + 2] = a.z + (dr() - 0.5) * 0.24;
+    dewSeed[i * 3] = dr() * Math.PI * 2;
+    dewSeed[i * 3 + 1] = 0.8 + dr() * 1.4;
+    dewSeed[i * 3 + 2] = 0.5 + dr() * 0.8;
+  }
+  const dewGeo = new THREE.BufferGeometry();
+  dewGeo.setAttribute('position', new THREE.BufferAttribute(dewPos, 3));
+  dewGeo.setAttribute('aSeed', new THREE.BufferAttribute(dewSeed, 3));
+  const dewUniforms = {
+    uTime: { value: 0 },
+    uBloom: { value: 0.7 },
+    uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+  };
+  const dewPoints = new THREE.Points(
+    dewGeo,
+    new THREE.ShaderMaterial({
+      uniforms: dewUniforms,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        attribute vec3 aSeed;
+        uniform float uTime;
+        uniform float uPixelRatio;
+        varying float vTwinkle;
+        varying float vTone;
+        void main() {
+          vec3 p = position;
+          p.y += sin(uTime * 0.9 * aSeed.z + aSeed.x) * 0.06;
+          p.x += cos(uTime * 0.7 * aSeed.z + aSeed.x * 1.3) * 0.04;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = (2.8 + aSeed.y * 2.4) * uPixelRatio * (5.2 / max(1.8, -mv.z));
+          vTwinkle = 0.45 + 0.55 * sin(uTime * (1.8 + aSeed.y) + aSeed.x);
+          vTone = fract(aSeed.x);
+        }
+      `,
+      fragmentShader: `
+        uniform float uBloom;
+        varying float vTwinkle;
+        varying float vTone;
+        void main() {
+          float r = length(gl_PointCoord - 0.5) * 2.0;
+          if (r > 1.0) discard;
+          float glow = exp(-r * r * 5.0);
+          vec3 col = mix(vec3(1.0, 0.9, 0.65), vec3(1.0, 0.82, 0.88), vTone);
+          float a = glow * vTwinkle * 0.75 * uBloom;
+          gl_FragColor = vec4(col * a, a);
+        }
+      `,
+    })
+  );
+  headGroup.add(dewPoints);
 
   // ---- Collar Ribbon & Celadon Jade Teardrop Pendant (hugs neck snugly) ----
   const collarRing = new THREE.Mesh(new THREE.TorusGeometry(0.258, 0.022, 14, 52), collarMat);
@@ -639,9 +723,9 @@ export function buildCeladonStag(): StagRig {
   // ---- 140 Instanced Notched Sakura Petals Falling From Antler Crown ----
   const petalCount = 140;
   const petalMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
+    map: blushTex,
     emissive: 0xff7da0,
-    emissiveIntensity: 0.34,
+    emissiveIntensity: 0.28,
     roughness: 0.32,
     side: THREE.DoubleSide,
   });
@@ -709,6 +793,7 @@ export function buildCeladonStag(): StagRig {
   };
 
   let smoothWalkSpeed = 0;
+  let ambientPetalTimer = 0;
   const dummy = new THREE.Object3D();
   const tmpVec = new THREE.Vector3();
   const frostCol = new THREE.Color(0x9ecae6);
@@ -800,7 +885,32 @@ export function buildCeladonStag(): StagRig {
     const goldBlend = clamp01((pose.blossomBloom - 0.65) / 0.35);
     collarMat.color.copy(frostCol).lerp(amberCol, goldBlend);
 
-    // 22 Crown Sakura Blossoms: budded softly in Ch 0 -> lush full bloom + shiver during petal fall!
+    // 22 Crown Sakura Blossoms + golden dew micro-sparks + gentle ambient single-petal drift
+    dewUniforms.uTime.value = t;
+    dewUniforms.uBloom.value = clamp01(pose.blossomBloom);
+
+    ambientPetalTimer += dt;
+    if (pose.blossomBloom > 0.72 && activePetals < 18 && ambientPetalTimer >= 2.4) {
+      ambientPetalTimer = 0;
+      const idle = petals.find((p) => !p.active);
+      if (idle) {
+        const anchor = blossomAnchors[Math.floor(Math.random() * blossomAnchors.length)];
+        spawnTmp.copy(anchor).applyEuler(headGroup.rotation).add(headGroup.position);
+        idle.active = true;
+        activePetals++;
+        idle.age = 0;
+        idle.life = 4.5 + Math.random() * 1.8;
+        idle.pos.copy(spawnTmp);
+        idle.vel.set((Math.random() - 0.5) * 0.45, -0.18 - Math.random() * 0.14, (Math.random() - 0.5) * 0.32);
+        idle.rot.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+        idle.rotVel.set((Math.random() - 0.5) * 2.4, (Math.random() - 0.5) * 2.4, (Math.random() - 0.5) * 2.4);
+        idle.scale = 1.05 + Math.random() * 0.75;
+        idle.swayPhase = Math.random() * Math.PI * 2;
+        idle.swayFreq = 1.4 + Math.random() * 1.4;
+        petalInst.visible = true;
+      }
+    }
+
     flowerGroups.forEach((f, idx) => {
       const breatheF = 1 + Math.sin(t * 1.65 + idx * 0.7) * 0.045;
       const targetScale = blossomBaseScales[idx] * pose.blossomBloom * breatheF;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createBlossomPetalTexture } from './textures';
 
 export interface ChapterProps {
   root: THREE.Group;
@@ -76,18 +77,26 @@ function buildNotchedPetalGeo(): THREE.BufferGeometry {
   s.lineTo(0, 0.102);
   s.lineTo(0.018, 0.118);
   s.bezierCurveTo(0.056, 0.088, 0.044, 0.028, 0, 0);
-  const geo = new THREE.ShapeGeometry(s, 6);
+  const geo = new THREE.ShapeGeometry(s, 8);
   const pos = geo.attributes.position as THREE.BufferAttribute;
+  const uv = geo.attributes.uv as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) {
     const px = pos.getX(i);
     const py = pos.getY(i);
     pos.setZ(i, px * px * 2.2 + py * py * 0.4);
+    uv.setXY(i, Math.max(0, Math.min(1, px / 0.116 + 0.5)), Math.max(0, Math.min(1, py / 0.12)));
   }
   geo.computeVertexNormals();
   return geo;
 }
 
-function buildCuppedBlossom(petalGeo: THREE.BufferGeometry, petalMat: THREE.Material, stamenMat: THREE.Material, scale = 1.0): THREE.Group {
+function buildCuppedBlossom(
+  petalGeo: THREE.BufferGeometry,
+  petalMat: THREE.Material,
+  stamenMat: THREE.Material,
+  pearlMat: THREE.Material,
+  scale = 1.0
+): THREE.Group {
   const g = new THREE.Group();
   for (let i = 0; i < 5; i++) {
     const p = new THREE.Mesh(petalGeo, petalMat);
@@ -95,9 +104,17 @@ function buildCuppedBlossom(petalGeo: THREE.BufferGeometry, petalMat: THREE.Mate
     p.rotation.x = 0.34;
     g.add(p);
   }
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), stamenMat);
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), stamenMat);
   core.position.z = 0.016;
   g.add(core);
+  // Delicate 6-pearl gold stamen anthers matching the stag's antlers
+  const antherGeo = new THREE.SphereGeometry(0.0085, 6, 6);
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI * 2) / 6 + 0.25;
+    const d = new THREE.Mesh(antherGeo, pearlMat);
+    d.position.set(Math.cos(a) * 0.032, Math.sin(a) * 0.032, 0.034);
+    g.add(d);
+  }
   g.scale.setScalar(scale);
   return g;
 }
@@ -424,9 +441,10 @@ export function buildChapterProps(): ChapterProps {
     new THREE.Mesh(buildTaperedTube(twig2, 0.036, 0.01, 16, 8), barkMat)
   );
 
-  const plumMat = new THREE.MeshStandardMaterial({ color: 0xff7fa2, emissive: 0xff4d7a, emissiveIntensity: 0.28, roughness: 0.34, side: THREE.DoubleSide });
-  const sakuraMat = new THREE.MeshStandardMaterial({ color: 0xffcadb, emissive: 0xff85a8, emissiveIntensity: 0.24, roughness: 0.34, side: THREE.DoubleSide });
-  const snowBlossomMat = new THREE.MeshStandardMaterial({ color: 0xfff7f0, emissive: 0xffe4aa, emissiveIntensity: 0.22, roughness: 0.34, side: THREE.DoubleSide });
+  const plumMat = new THREE.MeshStandardMaterial({ map: createBlossomPetalTexture('pink'), emissive: 0xff5a88, emissiveIntensity: 0.22, roughness: 0.34, side: THREE.DoubleSide });
+  const sakuraMat = new THREE.MeshStandardMaterial({ map: createBlossomPetalTexture('blush'), emissive: 0xff94b4, emissiveIntensity: 0.2, roughness: 0.34, side: THREE.DoubleSide });
+  const snowBlossomMat = new THREE.MeshStandardMaterial({ map: createBlossomPetalTexture('moon'), emissive: 0xffe4aa, emissiveIntensity: 0.2, roughness: 0.34, side: THREE.DoubleSide });
+  const boughPearlMat = new THREE.MeshBasicMaterial({ color: 0xfff0c2 });
   const boughMats = [plumMat, sakuraMat, snowBlossomMat];
   const boughAnchors: THREE.Vector3[] = [];
 
@@ -446,7 +464,7 @@ export function buildChapterProps(): ChapterProps {
     const pt = c.getPointAt(u);
     pt.y += (i % 2 === 0 ? 1 : -1) * 0.04;
     pt.z += 0.05;
-    const f = buildCuppedBlossom(petalGeo, boughMats[i % 3], goldMat, s);
+    const f = buildCuppedBlossom(petalGeo, boughMats[i % 3], goldMat, boughPearlMat, s);
     f.position.copy(pt);
     f.rotation.set(0.18 + (i % 3) * 0.14, (i % 5) * 0.35 - 0.5, i * 0.4);
     boughPivot.add(f);
@@ -620,9 +638,9 @@ export function buildChapterProps(): ChapterProps {
   // 36 resting fallen plum & sakura petals lying completely flat on damp river stones & water edge
   const fallenCount = 36;
   const fallenMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
+    map: createBlossomPetalTexture('blush'),
     emissive: 0xff8ea8,
-    emissiveIntensity: 0.24,
+    emissiveIntensity: 0.22,
     roughness: 0.36,
     side: THREE.DoubleSide,
   });
