@@ -167,3 +167,4 @@ export function passage(){
  }
  return {root,update,signal}
 }
+export {stoneBridge,junk,crane,parasol}
