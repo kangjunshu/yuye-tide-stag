@@ -86,7 +86,8 @@ const colors = ["#154575", "#226d67", "#a03c29"];
 const $ = <E extends HTMLElement = HTMLElement>(s: string) =>
   document.querySelector<E>(s)!;
 export async function openStudio() {
-  document.body.innerHTML = `<canvas></canvas><header><strong>YUYE</strong><div><button id="sound" aria-label="潮声"></button><button id="book">卷目</button></div></header>
+  const mission = Number(new URLSearchParams(location.search).get("mission"));
+  document.body.innerHTML = `<canvas></canvas><header><strong>YUYE</strong><div><button id="sound" aria-label="潮声"></button><button id="kiln">制陶</button><button id="book">卷目</button></div></header>
  <article><small></small><h1></h1><p></p></article>
  <aside></aside><footer><div><button id="prev">←</button><span></span></div><button id="next"></button></footer>
  <dialog><button id="close">合卷 ×</button><h2>观潮</h2><p>一件虚构的家传瓷鹿，一次从窑口到海边的梦。借天青釉的颜色、青花山水的笔意，讲祖孙二人的故事。试色与候火是互动演绎。</p><section></section><p>关掉页面后，笔迹和落款保存在这台设备的浏览器里。</p></dialog><div id="load">观 潮</div>`;
@@ -303,7 +304,13 @@ export async function openStudio() {
   resize();
   window.addEventListener("resize", resize);
   const xw = (n: number) => (n - 0.5) * W;
+  let won = false,
+    guard = 0,
+    target = 0.73,
+    Check = 0;
+  const sequence = [1, 0, 2, 1];
   function done() {
+    won = true;
     if (ch !== 11 && !success.has(ch)) {
       success.add(ch);
       save();
@@ -311,6 +318,11 @@ export async function openStudio() {
     }
     $("article p").textContent = story[ch][3];
     next.textContent = story[ch + 1]?.[0] + "　→";
+    if (ch === mission && [6, 7, 9].includes(ch)) {
+      localStorage.setItem("kiln.mission", String(ch));
+      next.textContent = "取印回船 →";
+      next.onclick = () => location.assign("./?kiln&stamp=" + mission);
+    }
   }
   function buttons() {
     info.replaceChildren();
@@ -368,6 +380,9 @@ export async function openStudio() {
     drag = false;
     strokeWind = 0;
     ch = i;
+    won = false;
+    guard = 0;
+    Check = 0;
     document.body.dataset.scene = String(i);
     view.turn();
     document
@@ -418,6 +433,19 @@ export async function openStudio() {
     if (i === 11 && !marks.length)
       $("article p").textContent = "留下名字，或回到补水一幕，给小鹿添一笔。";
     buttons();
+    next.onclick = () => go((ch + 1) % story.length);
+    if (ch === mission && [6, 7, 9].includes(ch)) {
+      next.textContent = "回船";
+      next.onclick = () => location.assign("./?kiln");
+    }
+    if (ch === 4) $("#kiln").textContent = "去拉坯";
+    else $("#kiln").textContent = "制陶";
+    if (mission === 6 && ch === 6)
+      info.textContent = "拖住伞跟随纸灯，护住两秒";
+    if (mission === 7 && ch === 7)
+      info.textContent = "记住四次亮灯，照顺序点回去";
+    if (mission === 9 && ch === 9)
+      info.textContent = "按住白鹤，先掠过水面，再飞向月亮";
     if (ch === 3) {
       yaw = 0;
       pos = xw(mobile ? 0.525 : 0.69);
@@ -431,7 +459,7 @@ export async function openStudio() {
     tideAudio.playJadeChime(0.08);
   }
   prev.onclick = () => go(Math.max(0, ch - 1));
-  next.onclick = () => go((ch + 1) % story.length);
+
   window.addEventListener("keydown", (e) => {
     if (page.open || e.target instanceof HTMLInputElement) return;
     if (e.key === "ArrowRight") next.click();
@@ -505,9 +533,9 @@ export async function openStudio() {
     }
     if (ch === 6) {
       if (first) drag = Math.abs(x - shade) < 0.2 && y > 0.25 && y < 0.72;
-      if (!drag || shade === 0.73) return;
+      if (!drag || won) return;
       shade = T.MathUtils.clamp(x, 0.05, 0.95);
-      if (Math.abs(shade - 0.73) < 0.09) {
+      if (mission !== 6 && Math.abs(shade - 0.73) < 0.09) {
         shade = 0.73;
         drag = false;
         done();
@@ -515,6 +543,24 @@ export async function openStudio() {
     }
     if (ch === 7 && first) {
       const q = (((x - 0.5) * W) / (bridge.g.scale.x * 1.92) + 3) / 2;
+      if (mission === 7) {
+        if (age < 3.6 || won || y < 0.32 || y > 0.8) return;
+        if (Math.floor(q) === sequence[Check]) {
+          Check++;
+          tideAudio.playJadeChime();
+          info.textContent = "已点亮 " + Check + " / 4";
+          if (Check === 4) {
+            lights = 3;
+            done();
+            info.textContent = "桥灯已明";
+          }
+        } else {
+          age = 0;
+          Check = 0;
+          info.textContent = "再看一遍亮灯顺序";
+        }
+        return;
+      }
       if (y > 0.29 && y < 0.79 && Math.floor(q) === lights && lights < 3) {
         lights++;
         tideAudio.playJadeChime();
@@ -531,6 +577,11 @@ export async function openStudio() {
       if (!guide) return;
       bx = x;
       by = Math.max(0.19, Math.min(0.71, y));
+      if (mission === 9 && by > 0.66) {
+        Check = 1;
+        info.textContent = "沾到水了，带它飞向月亮";
+      }
+      if (mission === 9 && !Check) return;
       if (Math.hypot((x - 0.82) * ar, y - (1 - u.moon.value)) < 0.083) {
         guide = false;
         done();
@@ -685,7 +736,23 @@ export async function openStudio() {
     umbrella.position.set(xw(shade), H * 0.215 + (1 - reveal) * H * 0.18, 0);
     umbrella.rotation.set(0.26, t * 0.18, 0.18 * (shade - 0.73));
     umbrella.scale.setScalar(size * 0.76);
-    lamp.position.set(xw(0.73), 0.014, 1);
+    target = mission === 6 && !won ? 0.53 + 0.24 * Math.cos(age * 1.36) : 0.73;
+    if (ch === 6 && mission === 6 && !won) {
+      guard = Math.max(
+        0,
+        guard +
+          (pressed && drag && Math.abs(shade - target) < 0.125
+            ? dt
+            : -dt * 0.5),
+      );
+      info.textContent = "拖伞护灯　" + Math.round(guard * 50) + "%";
+      if (guard >= 2) {
+        done();
+        shade = 0.73;
+        info.textContent = "纸灯安然渡河";
+      }
+    }
+    lamp.position.set(xw(target), 0.014, 1);
     lamp.scale.setScalar(size);
     light.scale.y = shade === 0.73 ? 2.6 : 1 + 0.28 * Math.sin(t * 6);
     bridge.g.visible = ch === 7;
@@ -694,12 +761,20 @@ export async function openStudio() {
     bridge.lamps.forEach(
       (m, i) =>
         (m.emissiveIntensity =
-          i < 2 * lights
-            ? 2.7
-            : i < 2 * lights + 2
-              ? 0.6 + 0.48 * Math.sin(t * 5)
-              : 0.02),
+          mission === 7 && ch === 7 && !won
+            ? age < 3.6 &&
+              sequence[Math.floor(age / 0.9)] === Math.floor(i / 2) &&
+              age % 0.9 < 0.65
+              ? 4.2
+              : 0.02
+            : i < 2 * lights
+              ? 2.7
+              : i < 2 * lights + 2
+                ? 0.6 + 0.48 * Math.sin(t * 5)
+                : 0.02),
     );
+    if (mission === 7 && ch === 7 && age >= 3.6 && !Check && !won)
+      info.textContent = "轮到你了 · 按顺序点四次";
     strokeWind *= Math.exp(-dt * 1.8);
     boat.visible = ch === 8;
     boat.position.set(xw(ship), 0.024 * Math.sin(t * 1.8), 0);
@@ -733,7 +808,9 @@ export async function openStudio() {
     last = now;
     requestAnimationFrame(loop);
   };
-  go(0);
+  const enter = () => location.assign("./?kiln");
+  $("#kiln").onclick = enter;
+  go([6, 7, 9].includes(mission) ? mission : 0);
   pos = xw(mobile ? 0.525 : 0.67);
   frame(0.06);
   $("#load").remove();

@@ -1,0 +1,224 @@
+.kiln {
+  background: radial-gradient(
+    ellipse at 48% 33%,
+    #fffbed,
+    #dedbcb 58%,
+    #afbaab
+  );
+  height: 100dvh;
+  overflow: hidden;
+  transition: background-color 0.4s;
+}
+.kiln header {
+  z-index: 2;
+}
+.kiln header strong {
+  font:
+    500 18px "Noto Serif SC",
+    serif;
+}
+.kiln[data-mode="1"] {
+  background: #1b100c;
+  color: #fff3dd;
+}
+.kiln[data-mode="3"] {
+  color: white;
+}
+.kiln:is([data-mode="1"], [data-mode="3"]):after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    #15120f93,
+    transparent 32%,
+    transparent 72%,
+    #101718a6
+  );
+  pointer-events: none;
+}
+.kiln footer,
+.kiln #note,
+.kiln #picks,
+.kiln #gauge {
+  z-index: 1;
+}
+.kiln footer {
+  color: #fff8dc;
+  text-shadow: 0 1px 5px #241b0a;
+  bottom: 4%;
+  align-items: center;
+}
+.kiln footer:before {
+  position: absolute;
+  content: "";
+  bottom: -6vh;
+  left: -6vw;
+  width: 100vw;
+  height: 18vh;
+  background: linear-gradient(transparent, #182922be);
+  z-index: -1;
+}
+#note {
+  position: absolute;
+  top: 13%;
+  left: 6%;
+  pointer-events: none;
+  width: 26%;
+}
+#note h1 {
+  font-size: clamp(28px, 4vw, 54px);
+  margin: 0 0 12px;
+}
+#note p {
+  font-size: 16px;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+#action {
+  font-size: 17px;
+  background: #8f402b;
+  color: #fff5dc;
+  padding: 11px 20px;
+  border-radius: 3px;
+  text-shadow: none;
+}
+#picks {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: absolute;
+  bottom: 15%;
+  width: 100%;
+  gap: 9px;
+}
+#picks:empty {
+  display: none;
+}
+#picks button:not(.ink) {
+  color: #fff;
+  text-shadow: 0 1px 6px #141e1c;
+  background: #283b36aa;
+  border-radius: 3px;
+  padding: 6px;
+}
+#picks button.active {
+  background: #954a34;
+}
+#picks .ink {
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  box-shadow: 0 1px 5px #0003;
+}
+#picks .chosen {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.pier {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 15px;
+  background: #fff6df;
+  color: #243833;
+  padding: 7px 12px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+#gauge {
+  display: none;
+  position: absolute;
+  bottom: 16%;
+  left: 22%;
+  width: 56%;
+  height: 8px;
+  background: #d9b68e50;
+  border-radius: 10px;
+}
+#gauge.on {
+  display: block;
+}
+#gauge i,
+#gauge b {
+  position: absolute;
+  background: #ffdf89;
+  left: calc(var(--goal) - 12%);
+  width: 24%;
+  height: 100%;
+  border-radius: 6px;
+}
+#gauge b {
+  background: white;
+  left: var(--at);
+  width: 4px;
+  height: 20px;
+  top: -6px;
+}
+.kiln dialog button:not(:first-child) {
+  display: block;
+}
+@media (max-aspect-ratio: 1.2) {
+  #note {
+    width: 89%;
+    top: 11%;
+    text-align: center;
+  }
+  #note p {
+    font-size: 14px;
+    max-width: none;
+  }
+  #note h1 {
+    margin-bottom: 5px;
+  }
+  .kiln header {
+    top: 2%;
+  }
+  #action {
+    padding: 10px 13px;
+    font-size: 15px;
+  }
+  #picks {
+    font-size: 13px;
+    gap: 7px;
+  }
+  .kiln footer {
+    font-size: 14px;
+  }
+}
+@media (max-height: 530px) {
+  #note p {
+    font-size: 13px;
+  }
+  #action {
+    font-size: 14px;
+    padding: 6px;
+  }
+  .kiln footer {
+    bottom: 1%;
+  }
+  #picks {
+    bottom: 12%;
+  }
+}
+.kiln[data-mode="1"] canvas {
+  background: #251913;
+}
+.kiln[data-mode="3"] #note,
+.kiln[data-mode="1"] #note {
+  text-shadow: 0 1px 4px #19120e;
+}
+@media (max-width: 450px) {
+  #picks {
+    gap: 5px;
+    font-size: 12px;
+  }
+  #picks .ink {
+    width: 21px;
+    height: 21px;
+  }
+  .kiln header {
+    gap: 0;
+  }
+  body:not(.kiln) header div {
+    gap: 0;
+  }
+}
