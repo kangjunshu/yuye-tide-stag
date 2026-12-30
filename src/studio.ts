@@ -87,7 +87,7 @@ const $ = <E extends HTMLElement = HTMLElement>(s: string) =>
   document.querySelector<E>(s)!;
 export async function openStudio() {
   const mission = Number(new URLSearchParams(location.search).get("mission"));
-  document.body.innerHTML = `<canvas></canvas><header><strong>YUYE</strong><div><button id="sound" aria-label="潮声"></button><button id="kiln">制陶</button><button id="book">卷目</button></div></header>
+  document.body.innerHTML = `<canvas></canvas><header><strong>YUYE</strong><div><button id="sound" aria-label="潮声"></button><button id="sculpt">塑鹿</button><button id="kiln">制陶</button><button id="book">卷目</button></div></header>
  <article><small></small><h1></h1><p></p></article>
  <aside></aside><footer><div><button id="prev">←</button><span></span></div><button id="next"></button></footer>
  <dialog><button id="close">合卷 ×</button><h2>观潮</h2><p>一件虚构的家传瓷鹿，一次从窑口到海边的梦。借天青釉的颜色、青花山水的笔意，讲祖孙二人的故事。试色与候火是互动演绎。</p><section></section><p>关掉页面后，笔迹和落款保存在这台设备的浏览器里。</p></dialog><div id="load">观 潮</div>`;
@@ -104,7 +104,42 @@ export async function openStudio() {
     tex = new T.CanvasTexture(paint.canvas);
   tex.colorSpace = T.SRGBColorSpace;
   tex.anisotropy = 4;
-  const { root, glaze, body } = await deer(r, scene, tex);
+  let { root, glaze, body } = await deer(r, scene, tex);
+  const current = Number(localStorage.getItem("jade.current"));
+  let custom = false,
+    theme = 0,
+    bankTone = "";
+  const painted: number[][] = [];
+  if (current) {
+    const { library, hart } = await import("./hart");
+    const w = (await library()).find((q) => q.id === current);
+    if (w) {
+      const d = await hart(w);
+      root = d.root;
+      glaze = d.glaze;
+      custom = true;
+      theme = w.theme || 0;
+      d.plinth.visible = false;
+      bankTone = w.color;
+      // Reduce the visible pigment layers to an elevation profile, never infer their meaning.
+      const small = paper(256, 256);
+      d.layers.forEach((l, i) => {
+        if (w.show[i]) small.drawImage(l.canvas, 0, 0, 256, 256);
+      });
+      const dots = small.getImageData(0, 0, 256, 256).data;
+      for (let x = 0; x < 256; x++) {
+        let mass = 0,
+          height = 0;
+        for (let y = 0; y < 256; y++) {
+          const a = dots[(256 * y + x) * 4 + 3];
+          mass += a;
+          height += a * y;
+        }
+        if (mass > 10) painted.push([x * 6, (6 * height) / mass, 4]);
+      }
+    }
+  }
+  $("#sculpt").onclick = () => location.assign("./?jade");
   const key = new T.DirectionalLight(0xffebcc, 0.73),
     rim = new T.DirectionalLight(0xc8edff, 0.78);
   key.position.set(-4, 5, 4);
@@ -187,7 +222,7 @@ export async function openStudio() {
   redraw();
   function landscape() {
     const c = paper(1600, 600),
-      arr = marks.flatMap((m) => m.pts);
+      arr = custom ? painted : marks.flatMap((m) => m.pts);
     hills(c, 598, 275, colors[ink] + "48", ink + 3);
     // Convert the painted profile into an ink-wash bank, preserving changes of height.
     if (arr.length) {
@@ -198,7 +233,7 @@ export async function openStudio() {
         w = Math.max(1, trace[trace.length - 1][0] - x0),
         h = Math.max(152, Math.max(...ys) - y0);
       const gradient = c.createLinearGradient(0, 170, 0, 600);
-      const color = marks[marks.length - 1].color;
+      const color = custom ? bankTone : marks[marks.length - 1].color;
       gradient.addColorStop(0, color + "b9");
       gradient.addColorStop(0.83, color + "91");
       gradient.addColorStop(1, color + "32");
@@ -341,6 +376,9 @@ export async function openStudio() {
           buttons();
         }).setAttribute("aria-pressed", String(ink === i));
       });
+    } else if (ch === 3 && custom) {
+      btn("重绘瓷鹿", () => location.assign("./?jade"));
+      $("article p").textContent = "你落下的纹样留在瓷上。转动它，看看另一面。";
     } else if (ch === 3) {
       const undo = () => {
         marks.pop();
@@ -430,7 +468,7 @@ export async function openStudio() {
     if (i === 3 && !marks.length)
       $("article p").textContent =
         "用手指在鹿身上添一笔水。等到了梦里，沿岸就能找到自己的笔迹。";
-    if (i === 11 && !marks.length)
+    if (i === 11 && !marks.length && !custom)
       $("article p").textContent = "留下名字，或回到补水一幕，给小鹿添一笔。";
     buttons();
     next.onclick = () => go((ch + 1) % story.length);
@@ -510,7 +548,7 @@ export async function openStudio() {
         buttons();
       }
     }
-    if ([0, 1, 10, 11].includes(ch)) {
+    if ([0, 1, 10, 11].includes(ch) || (ch === 3 && custom)) {
       angle += dx * 6;
       if (ch === 0 && Math.abs(angle + 0.27) > 0.65) done();
       if (ch === 1) {
@@ -526,7 +564,7 @@ export async function openStudio() {
         done();
       }
     }
-    if (ch === 3) brush(x, y);
+    if (ch === 3 && !custom) brush(x, y);
     if (ch === 5) {
       progress = Math.min(1, progress + Math.abs(dx) * 1.45);
       if (progress >= 0.99) done();
@@ -616,7 +654,8 @@ export async function openStudio() {
     if (ch === 3 && stroke) {
       done();
       save();
-    } else if (ch === 3) {
+    } else if (ch === 3 && custom) done();
+    else if (ch === 3) {
       $("article p").textContent = "把笔落在瓷鹿的肩背上，再试一次。";
     }
     if (ch === 4) {
@@ -656,7 +695,7 @@ export async function openStudio() {
       0.93 * h,
     );
     c.textAlign = "right";
-    c.fillText(marks.length + " 笔", 0.94 * w, 0.93 * h);
+    c.fillText(custom ? "窑记" : marks.length + " 笔", 0.94 * w, 0.93 * h);
     success.add(11);
     save();
     const link = document.createElement("a");
@@ -672,7 +711,7 @@ export async function openStudio() {
     age += dt;
     const f = seal ? 1 : 1 - Math.exp(-dt * 6);
     u.fire.value = ch === 4 ? hold : 0;
-    u.page.value = seal ? 1 : Math.min(1, age / 0.72);
+    u.page.value = !ch || seal ? 1 : Math.min(1, age / 0.72);
     u.mist.value += ((ch === 5 ? 0.94 : 0) - u.mist.value) * f;
     u.wipe.value += (progress * 1.25 - 0.12 - u.wipe.value) * f;
     pigments.visible = ch === 2;
@@ -716,13 +755,19 @@ export async function openStudio() {
     u.night.value = night;
     u.dusk.value += ((ch === 8 || ch === 4 ? 1 : 0) - u.dusk.value) * f;
     u.rain.value += ((ch === 6 && shade !== 0.73 ? 1 : 0) - u.rain.value) * f;
+    if (custom && [0, 1, 10, 11].includes(ch)) {
+      u.night.value = theme === 2 ? 0.96 : theme === 1 ? 0.38 : 0;
+      u.rain.value = theme === 1 ? 0.72 : 0;
+      u.dusk.value = theme === 3 ? 0.33 : 0;
+    }
     if (ch !== 1) key.position.y += (5 - key.position.y) * f;
     if (ch === 4) {
       if (pressed) hold = Math.min(1, hold + dt * 0.4);
       $("#heat b").style.left = hold * 100 + "%";
     }
     glaze.emissive.setRGB(0.95, 0.21, 0.03).multiplyScalar(ch === 4 ? hold : 0);
-    glaze.color.setRGB(0.76 + fired * 0.34, 0.95, 1.22 - fired * 0.36);
+    if (!custom)
+      glaze.color.setRGB(0.76 + fired * 0.34, 0.95, 1.22 - fired * 0.36);
     const reveal = T.MathUtils.smoothstep(age, 0, 0.72);
     shore.visible = ch >= 5 && ch <= 9;
     if (shore.visible) {

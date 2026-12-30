@@ -1,0 +1,225 @@
+body.editor {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr clamp(330px, 29vw, 430px);
+  height: 100dvh;
+  overflow: hidden;
+  background: #f9f7ef;
+  color: #203d39;
+}
+.editor main {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: radial-gradient(
+    ellipse at 39% 26%,
+    #fffcf1,
+    #e8e9dd 56%,
+    #b6c8bd
+  );
+}
+.editor main > div {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  left: 5%;
+  right: 5%;
+  pointer-events: none;
+}
+.editor .topline {
+  top: 4%;
+  font-size: clamp(19px, 2vw, 32px);
+  letter-spacing: 0.13em;
+}
+.editor .topline span {
+  font-size: 13px;
+  writing-mode: vertical-rl;
+  background: #9d422b;
+  color: #fff;
+  padding: 6px 3px;
+  border-radius: 2px;
+}
+.editor .tools {
+  bottom: 4%;
+  justify-content: center;
+  gap: 4px;
+}
+.editor .tools button,
+.editor .back {
+  background: #fffcf1e8;
+  border-radius: 40px;
+  padding: 11px 15px;
+  font-size: 14px;
+}
+.editor .back {
+  margin-left: auto;
+}
+.editor .panel {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: 6vh 8% 4vh;
+  box-shadow: -5px 0 25px #22332809;
+  z-index: 1;
+}
+.editor nav,
+.editor .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.editor nav {
+  border-bottom: 1px solid #1c433829;
+  padding-bottom: 12px;
+}
+.editor button {
+  padding: 8px 5px;
+  letter-spacing: 0.03em;
+}
+.editor [aria-pressed="true"],
+.editor button.primary,
+.editor .tools [aria-pressed="true"] {
+  background: #204842;
+  color: white;
+}
+.editor button.primary {
+  padding: 11px 18px;
+  border-radius: 3px;
+}
+.editor nav button[aria-pressed="true"] {
+  color: #993c21;
+  background: none;
+  font-weight: bold;
+}
+.editor #tray {
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 14px 0;
+}
+.editor h2 {
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  margin: 12px 0;
+}
+.editor p {
+  font-size: 14px;
+  line-height: 1.8;
+  color: #53655e;
+}
+.editor label {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-height: 42px;
+  font-size: 15px;
+  letter-spacing: 0.08em;
+}
+.editor input,
+.editor select {
+  accent-color: #28544c;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 3px;
+  font: inherit;
+  color: inherit;
+}
+.editor select,
+.editor input[type="text"] {
+  border: 0;
+  background: #e8ede5;
+  padding: 8px;
+  border-radius: 3px;
+}
+.editor input[type="color"] {
+  height: 36px;
+}
+.editor .sw {
+  height: 32px;
+  width: 32px;
+  border-radius: 50%;
+  border: 1px solid #0002;
+}
+.editor .bottom {
+  border-top: 1px solid #1c433829;
+  padding-top: 14px;
+}
+.editor #msg {
+  bottom: 14%;
+  justify-content: center;
+}
+.editor #msg:not(:empty) {
+  background: #183935ed;
+  color: white;
+  left: 50%;
+  right: auto;
+  width: max-content;
+  max-width: 94%;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border-radius: 3px;
+}
+.editor main.scene {
+  background: linear-gradient(#87b5b7, #f9ebce 65%, #759889);
+  color: #fff;
+}
+.editor .scene button {
+  color: #204842;
+}
+.editor .scene .topline {
+  text-shadow: 0 1px 6px #171007;
+}
+@media (max-width: 760px) {
+  body.editor {
+    grid-template-columns: auto;
+    grid-template-rows: 53% 47%;
+  }
+  .editor .panel {
+    padding: 6px 5% max(8px, env(safe-area-inset-bottom));
+  }
+  .editor nav {
+    padding: 0;
+  }
+  .editor #tray {
+    padding: 5px 0;
+  }
+  .editor h2 {
+    font-size: 19px;
+    margin: 4px 0;
+  }
+  .editor .bottom {
+    padding-top: 5px;
+  }
+  .editor .tools button,
+  .editor .back {
+    padding: 9px 11px;
+  }
+  .editor .tools {
+    bottom: 2%;
+  }
+  .editor .topline {
+    top: 2%;
+  }
+  .editor label {
+    min-height: 37px;
+  }
+  .editor p {
+    margin: 6px 0;
+  }
+}
+.editor [hidden] {
+  display: none !important;
+}
+.editor .topline .back {
+  text-shadow: none;
+}
+.editor .scene .topline {
+  color: #fff;
+}
+.editor input[type="range"] {
+  touch-action: pan-y;
+}

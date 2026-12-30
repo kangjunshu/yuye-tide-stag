@@ -1,3 +1,4 @@
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as T from "three";
 import { junk, stoneBridge, crane } from "./scene/passage";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -14,16 +15,16 @@ export function river() {
   const water = new T.Mesh(
     new T.PlaneGeometry(160, 160),
     new T.ShaderMaterial({
-      uniforms: { time: { value: 0 } },
+      uniforms: { tone: { value: new T.Color(0xabcaca) }, time: { value: 0 } },
       vertexShader:
         "varying vec2 v;void main(){v=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: `varying vec2 v;uniform float time;
+      fragmentShader: `varying vec2 v;uniform vec3 tone;uniform float time;
  void main(){
  float y=v.y,x=v.x;
  float w=sin(y*13.+sin(x*2.+time)+time)+sin(y*29.+sin(x*6.-time)*.6+time*1.3)*.5;
  vec3 c=mix(vec3(.033,.175,.19),vec3(.31,.59,.55),smoothstep(-9.,13.,y));
  c+=vec3(.3,.24,.17)*smoothstep(1.28,1.49,w)*(.35+.3*sin(x*2.+y+time));
- c+=.022*w;
+ c+=.022*w;c=mix(c,tone,.13);
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  }`,
@@ -115,8 +116,10 @@ export function river() {
         );
       }
       for (let i = 0; i < 10; i++) {
+        if (Math.abs(j) < 3 && i > 1) break;
         const a = x + (rand() - 0.38) * 2.64 * side,
           b = z + (rand() - 0.5) * 3.3;
+        if (Math.abs(j) < 3 && Math.abs(a) < 6.2) continue;
         add(new T.CylinderGeometry(0.036, 0.07, 0.89), 0x60432b, a, 0.74, b);
         const color = [0xdd947c, 0xe9bbad, 0x2f6558, 0x809451][i % 4];
         for (let k = 0; k < 4; k++)
@@ -128,7 +131,7 @@ export function river() {
             b + 0.23 * Math.sin(k * 2),
           );
       }
-      if (j % 2 !== 0) house(x - side * 1.31, z, j === -3 ? 4 : 1);
+      if (Math.abs(j) === 3) house(x - side * 1.31, z, j === -3 ? 4 : 1);
     }
   house(0, -9.7, 2);
   add(new T.BoxGeometry(5, 0.51, 1.94), 0x77563b, 0, 0.13, -9.49);
@@ -177,7 +180,40 @@ export function river() {
     tx = sites[i][0];
     tz = sites[i][1];
   }
+  let loaded = false;
+  async function banks() {
+    const st = (await new GLTFLoader().loadAsync("./isles.glb")).scene;
+    st.traverse((m) => {
+      if (m.name.startsWith("Water")) m.visible = false;
+    });
+    st.position.y = 0.37;
+    group.add(st);
+    if (localStorage.getItem("jade.current")) {
+      const { library, hart } = await import("./hart");
+      const w = (await library()).find(
+        (q) => q.id === Number(localStorage.getItem("jade.current")),
+      );
+      if (w) {
+        const d = await hart(w, true);
+        d.root.scale.setScalar(0.59);
+        d.root.position.set(-2.95, 0.35, 0);
+        const tender = new T.Mesh(
+          new T.CylinderGeometry(1.12, 0.83, 0.27, 48),
+          new T.MeshStandardMaterial({ color: 0x6a4430 }),
+        );
+        tender.scale.z = 0.56;
+        tender.position.set(-2.95, 0.12, 0);
+        ship.add(tender);
+        ship.add(d.root);
+        water.material.uniforms.tone.value.set(w.color);
+      }
+    }
+  }
   function update(dt: number, t: number, camera: T.OrthographicCamera) {
+    if (!loaded) {
+      loaded = true;
+      void banks().catch(console.warn);
+    }
     const pathX = z * tz < 0 && Math.abs(z) < 2.3 ? 0 : tx;
     const pathZ =
       z * tz < 0 && Math.abs(z) < 2.3 && Math.abs(x) > 0.62 ? z : tz;

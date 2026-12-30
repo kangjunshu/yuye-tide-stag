@@ -15,6 +15,8 @@ const fresh = () => ({
       0.05 * Math.cos((Math.PI * j) / 25),
   ),
   height: 1.46,
+  wall: 0.098,
+  dry: 0,
   heat: 0,
   quality: 0,
   phase: 0,
@@ -29,7 +31,7 @@ const $ = (id: string) => document.getElementById(id)!;
 const clamp = T.MathUtils.clamp;
 export async function kiln() {
   document.body.className = "kiln";
-  document.body.innerHTML = `<canvas></canvas><header><button id="home">← 观潮</button><strong>窑记</strong><button id="shelf">器藏</button></header>
+  document.body.innerHTML = `<canvas></canvas><header><button id="home">← 塑鹿</button><strong>窑记</strong><button id="shelf">器藏</button></header>
  <div id="note"><h1></h1><p></p></div><div id="gauge"><i></i><b></b></div>
  <div id="picks"></div><footer><div id="tools"></div><button id="action"></button></footer><dialog></dialog><div id="load">正在开窑</div>`;
   let db = {
@@ -43,7 +45,16 @@ export async function kiln() {
     const saved = localStorage.getItem("tide.workshop");
     if (saved) db = JSON.parse(saved);
   } catch {}
+  const credit = Number(localStorage.getItem("jade.credit"));
+  if (credit > 0) {
+    db.coins += credit;
+    db.sales++;
+    localStorage.setItem("tide.workshop", JSON.stringify(db));
+    localStorage.removeItem("jade.credit");
+  }
   let p = db.pot;
+  p.wall ??= 0.098;
+  p.dry ??= 0;
   const stamp = Number(new URLSearchParams(location.search).get("stamp"));
   if (
     [6, 7, 9].includes(stamp) &&
@@ -65,7 +76,7 @@ export async function kiln() {
     dialog = document.querySelector("dialog")!,
     caption = document.querySelector("h1")!,
     hint = (v: string) => (document.querySelector("p")!.textContent = v);
-  $("home").onclick = () => location.assign("./");
+  $("home").onclick = () => location.assign("./?jade");
   const r = new T.WebGLRenderer({ canvas, alpha: true, antialias: true });
   r.setClearColor(0, 0);
   r.toneMapping = T.ACESFilmicToneMapping;
@@ -169,12 +180,19 @@ export async function kiln() {
     for (let j = 1; j < 10; j++)
       path.push(
         new T.Vector2(
-          rad[n] - 0.049 + 0.049 * Math.cos((Math.PI * j) / 10),
-          h + 0.049 * Math.sin((Math.PI * j) / 10),
+          rad[n] -
+            (p.wall ?? 0.098) / 2 +
+            ((p.wall ?? 0.098) / 2) * Math.cos((Math.PI * j) / 10),
+          h + ((p.wall ?? 0.098) / 2) * Math.sin((Math.PI * j) / 10),
         ),
       );
     for (let i = n; i >= 0; i--)
-      path.push(new T.Vector2(rad[i] - 0.098, 0.113 + ((h - 0.113) * i) / n));
+      path.push(
+        new T.Vector2(
+          rad[i] - (p.wall ?? 0.098),
+          0.113 + ((h - 0.113) * i) / n,
+        ),
+      );
     path.push(new T.Vector2(0, 0.113));
     const geo = new T.LatheGeometry(path, 128);
     for (let i = 0; i < geo.attributes.uv.count; i++)
@@ -313,7 +331,14 @@ export async function kiln() {
     names: string[] = [],
     lot = 0,
     timer = 0;
-  const undo: Pot[] = [];
+  const undo: Pot[] = [],
+    redo: Pot[] = [];
+  function edit() {
+    redo.length = 0;
+    undo.push(structuredClone(p));
+    if (undo.length > 24) undo.shift();
+    p.dry = 0;
+  }
   function btn(host: HTMLElement, title: string, act: () => void) {
     const b = document.createElement("button");
     b.textContent = title;
@@ -333,7 +358,7 @@ export async function kiln() {
   function reset() {
     sessionStorage.removeItem("tide.mooring");
     map.dock(-1);
-    undo.length = 0;
+    undo.length = redo.length = 0;
     p = fresh();
     go(0);
   }
@@ -444,6 +469,7 @@ export async function kiln() {
       hint("横拖收放，竖拖提坯。试着给祖父拉一只盛海的碗。");
       tool("退一步", () => {
         const a = undo.pop();
+        if (a) redo.push(structuredClone(p));
         if (a) {
           p = a;
           shape();
@@ -451,10 +477,106 @@ export async function kiln() {
         }
       });
       tool("重揉", () => {
-        undo.push(structuredClone(p));
+        edit();
         p = fresh();
         shape();
         save();
+      });
+      tool("重做", () => {
+        const a = redo.pop();
+        if (a) {
+          undo.push(structuredClone(p));
+          p = a;
+          shape();
+          save();
+        }
+      });
+      tool("修坯", () => {
+        show("修坯 · 试模");
+        const info = document.createElement("p");
+        dialog.append(info);
+        function inspect() {
+          const slender = p.height / (2 * p.r[0]),
+            uneven = Math.max(
+              ...p.r
+                .slice(1, -1)
+                .map((v, j) => Math.abs(v * 2 - p.r[j] - p.r[j + 2])),
+            );
+          const q = clamp(
+            1 -
+              Math.max(0, slender - 1.6) * 0.21 -
+              uneven * 2 -
+              Math.abs(p.wall - 0.09) * 2,
+            0.08,
+            1,
+          );
+          info.textContent =
+            "壁厚 " +
+            Math.round(p.wall * 100) +
+            " 格 · " +
+            (slender > 2
+              ? "足窄，试着展宽底足"
+              : uneven > 0.05
+                ? "侧壁折痕明显，试试刮泥"
+                : "重心稳，适合晾坯");
+          return q;
+        }
+        inspect();
+        const change = (f: () => void) => {
+          edit();
+          f();
+          inspect();
+          shape();
+          save();
+        };
+        for (const [i, n] of ["盏", "瓶", "盘", "杯"].entries())
+          btn(dialog, n, () =>
+            change(() => {
+              p.height = [0.78, 2.32, 0.5, 1.37][i];
+              p.r = p.r.map((_, j) => {
+                const u = j / 50;
+                return [
+                  0.36 + 0.71 * u ** 0.68,
+                  0.47 + 0.42 * Math.sin(u * 4.73) + 0.26 * u,
+                  0.48 + 0.78 * u,
+                  0.52 + 0.09 * u,
+                ][i];
+              });
+            }),
+          );
+        for (const n of [-1, 1])
+          btn(dialog, n === 1 ? "加厚" : "削薄", () =>
+            change(() => (p.wall = clamp(p.wall + 0.01 * n, 0.045, 0.15))),
+          );
+        btn(dialog, "展足", () =>
+          change(
+            () =>
+              (p.r = p.r.map((a, i) =>
+                Math.min(1.28, a + 0.08 * Math.exp((-i * i) / 45)),
+              )),
+          ),
+        );
+        btn(dialog, "平口", () => change(() => p.r.fill(p.r[47], 48)));
+        btn(dialog, "刮泥", () =>
+          change(
+            () =>
+              (p.r = p.r.map((v, i) =>
+                i && i < 50 ? (p.r[i - 1] + 2 * v + p.r[i + 1]) / 4 : v,
+              )),
+          ),
+        );
+        btn(dialog, "晾坯", () => {
+          p.dry = inspect();
+          dialog.close();
+          save();
+          clay.color.setHex(0xe7cfb6);
+          clay.roughness = 0.92;
+          hint(
+            "坯色转浅 · 修整 " +
+              Math.round(p.dry * 100) +
+              " 分。再次揉捏会重新润坯。",
+          );
+        });
       });
       action("入窑 →", () => go(1));
     } else if (i === 1) {
@@ -500,7 +622,11 @@ export async function kiln() {
       const ratio = p.height / (2 * Math.max(...p.r)),
         craft =
           55 +
-          Math.round(p.quality * 82) +
+          Math.round(
+            p.quality * 82 +
+              (p.dry || 0) * 15 +
+              (p.marks.some((m) => m.color === "#734369") ? 13 : 0),
+          ) +
           Math.min(5, p.marks.length) * 7 +
           new Set(p.marks.map((m) => m.kind)).size * 9 +
           20 * p.stops.length;
@@ -573,7 +699,7 @@ export async function kiln() {
       );
       if (cooling && heat === 0) {
         running = false;
-        p.quality = score / 13;
+        p.quality = Math.min(1, (score / 13) * 0.8 + 0.2 * (p.dry || 0));
         p.heat = 1;
         save();
         $("gauge").classList.remove("on");
@@ -630,8 +756,7 @@ export async function kiln() {
     const pt = aim(e);
     if (p.phase === 0 && !pt) return;
     if (p.phase === 0) {
-      undo.push(structuredClone(p));
-      if (undo.length > 25) undo.shift();
+      edit();
     }
     lastX = e.clientX;
     lastY = e.clientY;

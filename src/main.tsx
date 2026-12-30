@@ -1,8 +1,10 @@
 import "./studio.css";
 import { openStudio } from "./studio";
-(new URLSearchParams(location.search).has("kiln")
-  ? import("./kiln").then((m) => m.kiln())
-  : openStudio()
+(new URLSearchParams(location.search).has("jade")
+  ? import("./jade").then((m) => m.jade())
+  : new URLSearchParams(location.search).has("kiln")
+    ? import("./kiln").then((m) => m.kiln())
+    : openStudio()
 ).catch((e) => {
   console.error(e);
   document.body.innerHTML =

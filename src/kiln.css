@@ -222,3 +222,15 @@
     gap: 0;
   }
 }
+@media (max-width: 480px) {
+  .kiln #tools button {
+    padding: 7px 4px;
+    letter-spacing: 0;
+    font-size: 14px;
+  }
+  .kiln #tools {
+    max-width: 64vw;
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
