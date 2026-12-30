@@ -2,6 +2,8 @@ import * as THREE from 'three';
 
 export interface TideMirror {
   group: THREE.Group;
+  reflect:(renderer:THREE.WebGLRenderer,scene:THREE.Scene,camera:THREE.PerspectiveCamera)=>void;
+  dispose:()=>void;
   emitRipple: (worldX: number, worldZ: number, strength?: number, tintHex?: number) => void;
   setLantern: (worldX: number, worldZ: number, active: boolean) => void;
   addUserLantern: (worldX: number, worldZ: number) => number;
@@ -135,7 +137,29 @@ export function buildTideMirror(): TideMirror {
   const tints = Array.from({ length: MAX_RIPPLES }, () => new THREE.Color(0xbceef2));
   let slot = 0;
 
+  // A second, small camera sees only the ceramics, bridge, sails and lanterns.
+  const rt = new THREE.WebGLRenderTarget(512,300);
+  const virtual = new THREE.PerspectiveCamera();
+  virtual.layers.set(3);
+  virtual.matrixAutoUpdate=false;
+  const flip = new THREE.Matrix4().makeScale(1,-1,1).setPosition(0,-5.44,0);
+  const handedness = new THREE.Matrix4().makeScale(-1,1,1);
+  function reflect(renderer:THREE.WebGLRenderer,scene:THREE.Scene,camera:THREE.PerspectiveCamera){
+    if(uniforms.uReveal.value<.005)return;
+    camera.updateMatrixWorld();
+    virtual.projectionMatrix.copy(camera.projectionMatrix);
+    virtual.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    virtual.matrix.multiplyMatrices(flip,camera.matrixWorld).multiply(handedness);
+    virtual.matrixWorldNeedsUpdate=true;
+    const prev=renderer.getRenderTarget(),alpha=renderer.getClearAlpha();
+    renderer.setClearAlpha(0);
+    renderer.setRenderTarget(rt);
+    renderer.render(scene,virtual);
+    renderer.setRenderTarget(prev);
+    renderer.setClearAlpha(alpha);
+  }
   const uniforms = {
+    uMirror:{value:rt.texture},
     uTime: { value: 0 },
     uReveal: { value: 0 },
     uLanternGlow: { value: 0 },
@@ -149,26 +173,26 @@ export function buildTideMirror(): TideMirror {
     depthWrite: false,
     blending: THREE.NormalBlending,
     vertexShader: `
-      varying vec3 vWorld;
+      varying vec3 vWorld; varying vec4 clipPos;
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0);
         vWorld = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
+        gl_Position = projectionMatrix * viewMatrix * wp; clipPos=gl_Position;
       }
     `,
     fragmentShader: `
       uniform float uTime;
-      uniform float uReveal;
+      uniform float uReveal; uniform sampler2D uMirror;
       uniform float uLanternGlow;
       uniform vec4 uCenters[${MAX_RIPPLES}];
       uniform vec3 uTints[${MAX_RIPPLES}];
-      varying vec3 vWorld;
+      varying vec3 vWorld; varying vec4 clipPos;
 
       void main() {
         if (uReveal <= 0.005) discard;
 
         // Smooth natural horizon fade so the river blends poetically into night mist
-        float horizonFade = smoothstep(-5.8, -1.6, vWorld.z);
+        float horizonFade = smoothstep(-10., -5.9, vWorld.z);
         float nearFade = 1.0 - smoothstep(4.2, 8.5, vWorld.z);
         float bodyMask = horizonFade * nearFade;
 
@@ -220,12 +244,19 @@ export function buildTideMirror(): TideMirror {
         }
 
         if (totalA < 0.004) discard;
+        vec2 uv=clipPos.xy/clipPos.w*.5+.5;
+        float z=vWorld.z,x=vWorld.x;
+        float r=sin(z*24.+x*2.+2.*uTime+sin(x*4.+z*5.))*.55+
+          sin(z*61.-uTime*2.2+sin(x*6.-z*2.))*.3+sin(z*98.+x*7.+uTime)*.15;
+        vec4 ref=texture2D(uMirror,vec2(1.-uv.x,uv.y)+vec2(.007*r,.014*r));
+        waterCol=waterCol*(1.-.52*ref.a)+ref.rgb*vec3(.34,.38,.4);
+        waterCol+=vec3(.46,.76,.87)*(.018*r+.19*smoothstep(.68,.98,r)*(.28+.72*wave));
         gl_FragColor = vec4(waterCol, min(0.9, totalA));
       }
     `,
   });
 
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(46, 18), mat);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(46, 24), mat);
   water.rotation.x = -Math.PI / 2;
   water.position.set(0, -2.72, 1.0);
   water.renderOrder = -2;
@@ -338,5 +369,5 @@ export function buildTideMirror(): TideMirror {
     }
   };
 
-  return { group, emitRipple, setLantern, addUserLantern, clearUserLanterns, update };
+  return { group, reflect, dispose:()=>rt.dispose(), emitRipple, setLantern, addUserLantern, clearUserLanterns, update };
 }

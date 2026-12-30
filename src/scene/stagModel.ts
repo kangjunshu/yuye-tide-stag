@@ -1,3 +1,4 @@
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { batchBlossoms } from './blossomBatch';
 import * as THREE from 'three';
 import {
@@ -260,21 +261,21 @@ export function buildCeladonStag(): StagRig {
   const mantleTex = createWaveMantleTexture();
 
   const celadonMat = new THREE.MeshPhysicalMaterial({
-    color: 0xecf6f3,
+    color: 0xd2f2ea,
     map: albedo,
     bumpMap: bump,
-    bumpScale: 0.02,
+    bumpScale: 0.036,
     roughness: 0.22,
     roughnessMap,
     metalness: 0.03,
     clearcoat: 0.92,
-    clearcoatRoughness: 0.09,
+    clearcoatRoughness: 0.145,
     sheen: 0.44,
     sheenRoughness: 0.42,
     sheenColor: new THREE.Color(0xd2f4ec),
     ior: 1.54,
     reflectivity: 0.78,
-    iridescence: 0.24,
+    iridescence: 0.07,
     iridescenceIOR: 1.38,
   });
 
@@ -304,6 +305,7 @@ export function buildCeladonStag(): StagRig {
   ];
   const bodyRx = [0.20, 0.54, 0.56, 0.54, 0.34, 0.23, 0.20];
   const bodyRy = [0.19, 0.52, 0.55, 0.58, 0.38, 0.25, 0.21];
+  const sculpted: [string,THREE.Mesh][]=[];
   const bodyMesh = new THREE.Mesh(buildLoftedProfile(bodySpine, bodyRx, bodyRy, 64, 44, 2.2), celadonMat);
   bodyMesh.matrixAutoUpdate = false;
   bodyMesh.updateMatrix();
@@ -319,7 +321,7 @@ export function buildCeladonStag(): StagRig {
 
     const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.075, 0.44, 16), celadonMat);
     upper.position.y = -0.21;
-    hip.add(upper);
+    hip.add(upper);sculpted.push([z>0?'Shoulder':'Haunch',upper]);
 
     const knee = new THREE.Group();
     knee.position.set(0, -0.42, 0);
@@ -330,7 +332,7 @@ export function buildCeladonStag(): StagRig {
 
     const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.048, 0.44, 14), celadonMat);
     lower.position.y = -0.22;
-    knee.add(lower);
+    knee.add(lower);sculpted.push(['Shank',lower]);
 
     const anklet = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.012, 8, 20), goldMat);
     anklet.position.y = -0.40;
@@ -339,7 +341,7 @@ export function buildCeladonStag(): StagRig {
 
     const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.064, 0.08, 14), darkGlazeMat);
     hoof.position.y = -0.46;
-    knee.add(hoof);
+    knee.add(hoof);sculpted.push(['Hoof',hoof]);
 
     bodyAnchor.add(hip);
     return { hip, knee };
@@ -379,12 +381,24 @@ export function buildCeladonStag(): StagRig {
   ];
   const headRx = [0.185, 0.275, 0.255, 0.155, 0.095];
   const headRy = [0.19, 0.285, 0.24, 0.145, 0.09];
-  headGroup.add(new THREE.Mesh(buildLoftedProfile(headSpine, headRx, headRy, 36, 28, 1.0), celadonMat));
+  const mask=new THREE.Mesh(buildLoftedProfile(headSpine,headRx,headRy,36,28,1),celadonMat);
+  headGroup.add(mask);sculpted.push(['Porcelain',bodyMesh],['Mask',mask]);
 
   // Soft chin cap
   const chinCap = new THREE.Mesh(new THREE.SphereGeometry(0.092, 18, 14), celadonMat);
   chinCap.position.set(0, 0.13, 0.60);
   headGroup.add(chinCap);
+  // The original procedural cast stays available if the GLB is offline.
+  new GLTFLoader().load('./celadon.glb',({scene})=>{
+    const pieces=sculpted.map(([name])=>(scene.getObjectByName(name) as THREE.Mesh)?.geometry);
+    if(pieces.some(g=>!g))return;
+    sculpted.forEach(([,mesh],i)=>{
+      mesh.geometry.dispose();mesh.geometry=pieces[i];
+      mesh.position.set(0,0,0);mesh.updateMatrix();
+    });
+    chinCap.visible=false;root.userData.sculpt='celadon';
+  },undefined,()=>{root.userData.sculpt='fallback'});
+
 
   // Sculpted dark-glazed nose tip
   const nose = new THREE.Mesh(new THREE.SphereGeometry(0.046, 18, 14), darkGlazeMat);
@@ -402,9 +416,11 @@ export function buildCeladonStag(): StagRig {
   const starDotMat = new THREE.MeshBasicMaterial({ color: 0xffeeb0 });
   [-1, 1].forEach((side) => {
     const eye = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.013, 10, 24, Math.PI * 0.82), darkGlazeMat);
-    eye.position.set(side * 0.246, 0.23, 0.20);
+    eye.position.set(side * 0.245, 0.23, 0.20);
     eye.rotation.set(0.18, side * 1.18, Math.PI * 1.12);
     headGroup.add(eye);
+    const lid=new THREE.Mesh(new THREE.TorusGeometry(.065,.004,8,32,Math.PI*.87),goldMat);
+    lid.position.copy(eye.position); lid.position.y-=.008;lid.rotation.copy(eye.rotation);headGroup.add(lid);
 
     const catchDot = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 8), starDotMat);
     catchDot.position.set(side * 0.268, 0.248, 0.23);

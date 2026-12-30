@@ -1,3 +1,4 @@
+import { passage } from './passage';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -26,8 +27,12 @@ export const ACTS: ActDef[] = [
   { id: 2, code: '03', label: '星窗', phase: 12.2 },
   { id: 3, code: '04', label: '花径', phase: 17.8 },
   { id: 4, code: '05', label: '渡灯', phase: 22.0 },
-  { id: 5, code: '06', label: '极光', phase: 23.0 },
-  { id: 6, code: '07', label: '观潮', phase: 25.4 },
+  { id: 5, code: '06', label: '听雨', phase: 22.5 },
+  { id: 6, code: '07', label: '寻桥', phase: 22.6 },
+  { id: 7, code: '08', label: '归帆', phase: 22.7 },
+  { id: 8, code: '09', label: '鹤汀', phase: 22.85 },
+  { id: 9, code: '10', label: '极光', phase: 23.0 },
+  { id: 10, code: '11', label: '观潮', phase: 25.4 },
 ];
 
 interface ChapterVisualTarget {
@@ -157,6 +162,17 @@ const CHAPTER_TARGETS: ChapterVisualTarget[] = [
     camPosMobile: [0.0, 0.85, 11.4],
     camTargetMobile: [0.0, -0.95, 0.25],
   },
+  ...([
+    [1.74, .55, 1.56,-1.11,  -1.4,.48,8.25,  -.41,-.4,0],
+    [-1.78,-.59,1.23,1.42,   2.4,-.38,9.45, .17,-.53,0],
+    [2.48,.74,1.51,-1.32,   -2.28,.63,9.92,-.05,-.43,0],
+    [-1.74,-.65,1.44,1.12,   .84,-.95,9.14,.15,-.14,0]
+  ] as number[][]).map(([stagXDesktop,stagXMobile,stagZ,stagYaw,x,y,z,tx,ty,tz],i):ChapterVisualTarget=>({
+    phase:ACTS[5+i].phase, night:[.77,.98,.68,1][i],aurora:0,bloom:[.14,.24,.18,.2][i],
+    mirrorReveal:1,lanternGlow:[.33,.6,.94,.25][i],blossom:1,frost:0,climax:0,sit:0,
+    stagXDesktop,stagXMobile,stagZ,stagYaw,camPos:[x,y,z],camTarget:[tx,ty,tz],
+    camPosMobile:[x*.32,y+.63,11.75],camTargetMobile:[0,-.52,0]
+  })),
   // 5: 极光 — dramatic low-angle aurora ribbons & celestial gold rings over shimmering river
   {
     phase: 23.0,
@@ -209,7 +225,7 @@ const WHISPERS = [
 ];
 
 function createSkyShaderDome() {
-  const uniforms = { uNight: { value: 0.0 } };
+  const uniforms = { uNight: { value: 0.0 },uActs:{value:new THREE.Vector4()},uAspect:{value:1},uT:{value:0} };
   const mat = new THREE.ShaderMaterial({
     uniforms,
     depthWrite: false,
@@ -222,7 +238,12 @@ function createSkyShaderDome() {
       }
     `,
     fragmentShader: `
-      uniform float uNight;
+      uniform float uNight,uAspect,uT;
+      uniform vec4 uActs;
+      float hash(float a){return fract(sin(a*65.77)*2819.02);}
+      float ridge(float x){float u=fract(x);return mix(hash(floor(x)),hash(floor(x)+1.),u*u*(3.-2.*u));}
+      float hill(float x){return ridge(x)*.54+ridge(x*2.7)*.25+ridge(x*6.)*.13+ridge(x*14.)*.055+ridge(x*45.)*.025;}
+
       varying vec2 vUv;
       void main() {
         vec3 dBot = vec3(0.87, 0.93, 0.95);
@@ -235,7 +256,31 @@ function createSkyShaderDome() {
         vec3 nBot = vec3(0.024, 0.058, 0.112);
         vec3 nTop = vec3(0.009, 0.020, 0.044);
         vec3 nightCol = mix(nBot, nTop, smoothstep(0.0, 0.85, vUv.y));
-        gl_FragColor = vec4(mix(dayCol, nightCol, uNight), 1.0);
+        vec3 sky=mix(dayCol,nightCol,uNight);
+        float w=dot(uActs,vec4(1.));
+        vec2 p=vec2((vUv.x-.5)*uAspect,vUv.y);
+        float x=p.x,y=p.y;
+        float amber=uActs.z;
+        vec3 horizon=mix(vec3(.22,.41,.51),vec3(1.,.53,.23),amber);
+        vec3 zenith=mix(vec3(.012,.038,.087),vec3(.13,.18,.27),amber);
+        vec3 air=mix(horizon,zenith,smoothstep(.28,1.,y));
+        float drift=uT*.009;
+        air+=.034*hill(8.*y+hill(x*2.+drift)*1.8);
+        vec2 moon=vec2((uActs.w*.32-uActs.z*.31+uActs.y*.24)*min(uAspect,1.),.665+uActs.y*.034);
+        float r=length(p-moon),size=.055+.09*uActs.w+.032*amber;
+        float moonPower=1.-uActs.x;
+        vec3 warm=mix(vec3(.85,.96,1.),vec3(1.,.72,.39),amber);
+        air+=warm*moonPower*(.35*exp(-r*6.)+.16*exp(-abs(r-size)*44.));
+        air=mix(air,warm*(1.24-.14*hill(y*44.+hill(x*17.))),moonPower*(1.-smoothstep(size-.002,size+.002,r)));
+        for(int i=0;i<4;i++){
+          float k=float(i);
+          float top=.336-.056*k+(.31-.04*k)*hill(x*(2.5+k)+k*19.+drift*k+uActs.y*.22);
+          float mask=1.-smoothstep(top-.002,top+.002,y);
+          vec3 rock=mix(horizon,vec3(.006,.036,.06),.54+k*.14);
+          air=mix(air,rock+.054*exp(-abs(y-top)*16.),mask*.86);
+        }
+        sky=mix(sky,air,w);
+        gl_FragColor=vec4(sky,1.);
       }
     `,
   });
@@ -268,7 +313,8 @@ export class TideStage {
   private mirror: TideMirror;
   private motes: MotesField;
   private props: ChapterProps;
-  private skyUniforms: { uNight: { value: number } };
+  private skyUniforms: ReturnType<typeof createSkyShaderDome>['uniforms'];
+  private passage=passage();
   private lanternLight: THREE.PointLight;
 
   private raycaster = new THREE.Raycaster();
@@ -313,7 +359,7 @@ export class TideStage {
   private smoothBlossom = 0.68;
   private smoothFrost = 1.0;
   private smoothClimax = 0.0;
-  private propWeights = [1, 0, 0, 0, 0, 0, 0];
+  private propWeights = ACTS.map(a=>Number(a.id===0));
 
   // Live walking & lantern state
   private stagPos = new THREE.Vector2(2.05, 1.3);
@@ -354,7 +400,7 @@ export class TideStage {
     this.scene = new THREE.Scene();
     const sky = createSkyShaderDome();
     this.skyUniforms = sky.uniforms;
-    this.scene.add(sky.mesh);
+    this.scene.add(sky.mesh,this.passage.root);
 
     const w = Math.max(1, container.clientWidth);
     const h = Math.max(1, container.clientHeight);
@@ -417,6 +463,10 @@ export class TideStage {
     this.stag.root.position.set(this.stagPos.x, -2.72, this.stagPos.y);
     this.stag.root.rotation.y = t0.stagYaw;
     this.scene.add(this.stag.root);
+    this.scene.children.forEach(o=>{if(o instanceof THREE.Light)o.layers.enable(3)});
+    for(const group of [this.stag.root,this.passage.root,this.mirror.group]){
+      group.traverse(o=>{if(o instanceof THREE.Mesh && !(o.material instanceof THREE.ShaderMaterial))o.layers.enable(3)});
+    }
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
@@ -443,13 +493,15 @@ export class TideStage {
     this.bloomPass.setSize(Math.max(1, Math.floor(w * 0.75)), Math.max(1, Math.floor(h * 0.75)));
     this.composer.addPass(new OutputPass());
 
-    this.renderer.domElement.addEventListener('pointerdown', this.handlePointerDown);
+    this.renderer.domElement.addEventListener('pointerdown', this.startTap);
+    this.renderer.domElement.addEventListener('pointerup', this.finishTap);
     window.addEventListener('pointermove', this.handlePointerMove, { passive: true });
     window.addEventListener('resize', this.handleResize);
     document.addEventListener('visibilitychange', this.handleVisibility);
 
     (window as unknown as Record<string, unknown>).__YUYE_STAGE__ = {
       getChapter: () => this.chapterIdx,
+      getSculpt:()=>this.stag.root.userData.sculpt,
       getFps: () => Math.round(this.currentFps),
       getStats: () => ({ ...this.stats }),
     };
@@ -494,7 +546,12 @@ export class TideStage {
     this.pointerWorld.set(nx * halfW, ny * halfH);
   };
 
-  private handlePointerDown = (e: PointerEvent) => {
+  private tapOrigin?:PointerEvent;
+  private startTap=(e:PointerEvent)=>{this.tapOrigin=e.isPrimary?e:undefined};
+  private finishTap = (e: PointerEvent) => {
+    const from=this.tapOrigin;
+    this.tapOrigin=undefined;
+    if(!from||from.pointerId!==e.pointerId||Math.hypot(e.clientX-from.clientX,e.clientY-from.clientY)>12)return;
     if (this.orbitEnabled) return;
     const rect = this.renderer.domElement.getBoundingClientRect();
     const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -502,6 +559,12 @@ export class TideStage {
     this.pointerNDC.set(nx, ny);
     this.raycaster.setFromCamera(this.pointerNDC, this.camera);
 
+    if(this.chapterIdx>=5 && this.chapterIdx<=8){
+      this.passage.signal(this.chapterIdx-5);
+      this.mirror.emitRipple(this.stagPos.x,this.stagPos.y,.62,0xffdda6);
+      this.onInteract?.(this.chapterIdx);
+      if(!this.raycaster.intersectObject(this.stag.root,true).length)return;
+    }
     // 1. Click celadon stag -> joyful hop + lush sakura crown petal fall
     if (this.raycaster.intersectObject(this.stag.root, true).length > 0) {
       this.triggerShake(1.2);
@@ -621,7 +684,7 @@ export class TideStage {
     if (instant) {
       const target = CHAPTER_TARGETS[nextIdx];
       const isNarrow = this.camera.aspect < 0.85;
-      this.transitionAge = 1;
+      this.transitionAge = 2;
       this.sit = target.sit;
       this.smoothPhase = target.phase;
       this.smoothNight = target.night;
@@ -702,10 +765,20 @@ export class TideStage {
       w[3] * Math.sin(this.clock * 0.45) * 0.25;
     this.lattice.update(Math.max(0.4, this.smoothPhase + latticeShimmer));
     this.frostGround.update(this.smoothPhase);
+    // The last lotus stays in frame as the deer carries its story out to sea.
+    if(this.chapterIdx>=5 && this.chapterIdx<=9){
+      const drift=w[5]+w[6]+w[7]+w[8]+w[9];
+      const x=(-2.4*w[5]+1.12*w[6]-.9*w[7]+1.73*w[8]+.5*w[9])*(isNarrow?.53:1);
+      this.mirror.setLantern(x+.17*Math.sin(this.clock*.48),.75*drift-2.2*w[6]-3.4*w[9],true);
+    }
     this.mirror.update(this.clock, dt, this.smoothMirror, this.smoothLanternGlow);
     this.qiStreams.update(this.clock * 0.92, this.smoothPointerWorld, this.smoothPointerVel, this.smoothAurora);
     this.motes.update(this.clock, this.smoothNight);
-    this.props.update(this.clock, dt, this.propWeights, isNarrow, this.pointerNDC,
+    this.skyUniforms.uActs.value.set(w[5],w[6],w[7],w[8]);
+    this.skyUniforms.uT.value=this.clock;
+    this.skyUniforms.uAspect.value=this.camera.aspect;
+    this.passage.update(this.clock,this.playing?dt:0,w,isNarrow);
+    this.props.update(this.clock, dt, [w[0],w[1],w[2],w[3],w[4]+w[5]*.55,w[9],w[10]], isNarrow, this.pointerNDC,
       this.camera, this.renderer.domElement.height);
 
     let destX = isNarrow ? tgt.stagXMobile : tgt.stagXDesktop;
@@ -848,11 +921,15 @@ export class TideStage {
       this.smoothCamPos.lerp(this.desiredCamPos, follow);
       this.smoothCamTarget.lerp(this.desiredCamTarget, follow);
       this.camera.position.copy(this.smoothCamPos);
+      const arc=Math.sin(Math.PI*Math.min(this.transitionAge/1.85,1))**2;
+      this.camera.position.y+=arc*.51;
+      this.camera.position.z-=arc*.52;
       this.controls.target.copy(this.smoothCamTarget);
     }
 
     this.applyScene(dt);
     this.controls.update();
+    this.mirror.reflect(this.renderer,this.scene,this.camera);
     // Bypass EffectComposer FBO passes entirely when bloom is inactive (e.g. bright Ch 0)
     if (this.bloomPass.enabled) {
       this.composer.render();
@@ -868,8 +945,10 @@ export class TideStage {
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('pointermove', this.handlePointerMove);
     document.removeEventListener('visibilitychange', this.handleVisibility);
-    this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown);
+    this.renderer.domElement.removeEventListener('pointerdown', this.startTap);
+    this.renderer.domElement.removeEventListener('pointerup', this.finishTap);
     this.controls.dispose();
+    this.mirror.dispose();
     this.composer.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {

@@ -883,3 +883,5 @@ button {
     left: 68%;
   }
 }
+@media(max-height:590px){.vertical-rail{gap:2px}.vertical-rail button{padding-block:3px}}
+.vignette-line{text-wrap:balance}

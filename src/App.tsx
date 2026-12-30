@@ -55,7 +55,7 @@ export const App: React.FC = () => {
     const clamped = Math.max(0, Math.min(CHAPTER_VIGNETTES.length - 1, idx));
     setChapterIdx(clamped);
     stageRef.current?.setChapter(clamped, instant);
-    if (clamped === 6) {
+    if (clamped === 10) {
       tideAudio.playJadeChime(0.11);
     }
   }, []);
@@ -110,7 +110,7 @@ export const App: React.FC = () => {
     };
   }, [flashWhisper]);
 
-  // Direct scroll-wheel & touch-swipe navigation across the 7 chapters
+  // Direct scroll-wheel & touch-swipe navigation across the 11 chapters
   useEffect(() => {
     const stepChapter = (dir: 1 | -1) => {
       const now = performance.now();
@@ -120,7 +120,7 @@ export const App: React.FC = () => {
         const next = Math.max(0, Math.min(CHAPTER_VIGNETTES.length - 1, curr + dir));
         if (next !== curr) {
           stageRef.current?.setChapter(next, false);
-          if (next === 6) tideAudio.playJadeChime(0.11);
+          if (next === 10) tideAudio.playJadeChime(0.11);
         }
         return next;
       });
@@ -217,7 +217,7 @@ export const App: React.FC = () => {
             </span>
           </div>
 
-          {!orbit && !essayOpen && chapterIdx < 6 && (
+          {!orbit && !essayOpen && chapterIdx < 10 && (
             <div className="gallery-vignette" key={`${chapterIdx}-${interactedChapters[chapterIdx] ? 1 : 0}`}>
               <i className="vignette-rule" />
               <p className="vignette-line">{activeLine}</p>
@@ -276,7 +276,7 @@ export const App: React.FC = () => {
         </button>
       </div>
 
-      {/* Right-Edge Minimal Vertical 7-Dot Chapter Rail */}
+      {/* Right-Edge Minimal Vertical 11-Dot Chapter Rail */}
       {!hudHidden && !essayOpen && (
         <nav className="vertical-rail" aria-label="章节导航">
           {ACTS.map((a) => (
@@ -295,7 +295,7 @@ export const App: React.FC = () => {
       )}
 
       {/* Ch 6 Epilogue Whisper-Clean Hairline Links (NO rounded pill boxes!) */}
-      {!hudHidden && !orbit && !essayOpen && chapterIdx === 6 && (
+      {!hudHidden && !orbit && !essayOpen && chapterIdx === 10 && (
         <div className="epilogue-links">
           <button type="button" onClick={() => setEssayOpen(true)}>
             <span>读《观潮手记》</span>
@@ -303,7 +303,7 @@ export const App: React.FC = () => {
           </button>
           <span className="epilogue-sep">·</span>
           <button type="button" onClick={() => jumpChapter(0)}>
-            <span>重游七章</span>
+            <span>重游十一章</span>
           </button>
         </div>
       )}
@@ -313,7 +313,7 @@ export const App: React.FC = () => {
       )}
 
       {!orbit && !hudHidden && !essayOpen && whisper && (
-        <div className={`whisper-line ${chapterIdx === 6 ? 'is-low' : ''}`} key={whisper}>
+        <div className={`whisper-line ${chapterIdx === 10 ? 'is-low' : ''}`} key={whisper}>
           {whisper}
         </div>
       )}
