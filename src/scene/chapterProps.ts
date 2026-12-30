@@ -16,7 +16,9 @@ export interface ChapterProps {
     dt: number,
     weights: number[],
     isNarrow: boolean,
-    pointerNDC: THREE.Vector2
+    pointerNDC: THREE.Vector2,
+    camera: THREE.PerspectiveCamera,
+    bufferHeight: number
   ) => void;
 }
 
@@ -203,6 +205,78 @@ function createPlaqueCharTexture(char: string): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+// One indexed mesh per blossom. The five curved petals share a warm throat,
+// while the fine filaments and their pollen tips catch the existing bloom.
+function buildPathPlum(close: boolean): THREE.BufferGeometry {
+  const xyz: number[] = [], rgb: number[] = [], indices: number[] = [];
+  const throat = new THREE.Color(0xb32c53);
+  const blush = new THREE.Color(0xff90ae);
+  const edge = new THREE.Color(0xfff1eb);
+  const gold = new THREE.Color(0xffb535).multiplyScalar(1.6);
+  const pollen = new THREE.Color(0xffda71).multiplyScalar(3);
+  const tau = Math.PI * 2;
+  const vertex = (x: number, y: number, z: number, col: THREE.Color) => {
+    xyz.push(x, y, z);
+    rgb.push(col.r, col.g, col.b);
+  };
+  const join = (base: number, n: number) => {
+    for (let i = 0; i < n; i++) {
+      const a = base + i, b = base + (i + 1) % n;
+      indices.push(a, a + n, b, b, a + n, b + n);
+    }
+  };
+  for (let k = 0; k < 5; k++) {
+    const angle = tau * k / 5 + 0.045 * Math.sin(k * 3);
+    const co = Math.cos(angle), si = Math.sin(angle);
+    const start = xyz.length / 3;
+    const n = close ? 24 : 12;
+    const rings = close ? 5 : 2;
+    vertex(0.083 * co, 0.083 * si, 0.012, blush);
+    for (let ring = 1; ring <= rings; ring++) {
+      const r = ring / rings;
+      for (let i = 0; i < n; i++) {
+        const t = i * tau / n;
+        const u = 0.5 + 0.5 * r * Math.cos(t);
+        const v = r * Math.sin(t);
+        const x = 0.006 + 0.154 * u - 0.009 * Math.max(0, Math.cos(t)) ** 32 * r;
+        const y = v * (0.049 + 0.031 * u);
+        const z = (0.041 + 0.009 * Math.cos(k * 4)) * u * u + 0.022 * v * v
+          + 0.009 * v + 0.003 * Math.sin(t * 5 + k) * r * r;
+        const tint = throat.clone().lerp(blush, Math.min(1, u * 2))
+          .lerp(edge, 0.72 * u * u + 0.23 * r ** 4);
+        vertex(x * co - y * si, x * si + y * co, z, tint);
+        if (ring === 1) indices.push(start, start + 1 + i, start + 1 + (i + 1) % n);
+      }
+      if (ring > 1) join(start + 1 + (ring - 2) * n, n);
+    }
+  }
+  // Tapered stalks and rounded anthers in two offset whorls.
+  const sides = close ? 6 : 4;
+  const profile = close
+    ? [[0, 0.004], [0.60, 0.0024], [0.90, 0.002], [1, 0.009], [1.12, 0.006], [1.16, 0]]
+    : [[0, 0.006], [1, 0.011], [1.16, 0]];
+  for (let k = 0; k < (close ? 13 : 7); k++) {
+    const a = k * 2.4, d = k === 0 ? 0 : k % 2 ? 0.045 : 0.026;
+    const h = 0.069 - d * 0.43 + 0.006 * Math.cos(k * 2);
+    const start = xyz.length / 3;
+    profile.forEach(([u, radius], j) => {
+      const spread = d * Math.min(1, u ** 1.5);
+      for (let i = 0; i < sides; i++) {
+        const t = tau * i / sides;
+        vertex(spread * Math.cos(a) + radius * Math.cos(t),
+          spread * Math.sin(a) + radius * Math.sin(t), h * u, j < (close ? 3 : 1) ? gold : pollen);
+      }
+      if (j) join(start + (j - 1) * sides, sides);
+    });
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
 }
 
 function createSoftGlowTexture(): THREE.CanvasTexture {
@@ -638,14 +712,31 @@ export function buildChapterProps(): ChapterProps {
   meniscusInst.updateMatrix();
   steppingPathGroup.add(meniscusInst, stoneInst);
 
-  // 36 resting fallen plum & sakura petals lying completely flat on damp river stones & water edge
-  const fallenCount = 36;
-  // Reuse twenty petals as four small five-petal plum flowers in the same draw.
-  const plumCount = 4;
+  // Four drifting flowers and three smaller blooms nestled against the stones.
+  const nearPlum = buildPathPlum(true);
+  const farPlum = buildPathPlum(false);
+  const plums = new THREE.InstancedMesh(farPlum, new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 0.46, side: THREE.DoubleSide,
+    emissive: 0x8c213f, emissiveIntensity: 0.16,
+  }), 7);
+  plums.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  plums.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, -2.45, 1.25), 3.5);
+  // Soft contact shadows stay on the stones as the petals rise.
+  const shadowMap = createSoftGlowTexture();
+  const shadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.42, 0.42),
+    new THREE.MeshBasicMaterial({ map: shadowMap, color: 0x201225, transparent: true,
+      opacity: 0.54, depthWrite: false }), plums.count);
+  shadows.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  shadows.boundingSphere = plums.boundingSphere.clone();
+  steppingPathGroup.add(shadows);
   const plumPose = new THREE.Object3D();
-  const petalSpokes = Array.from({ length: 5 }, (_, k) =>
-    new THREE.Matrix4().makeRotationZ(k * Math.PI * 0.4));
-  const petalMatrix = new THREE.Matrix4();
+  const shades = [0xffecf4, 0xffc8d5, 0xfffaff, 0xffdce7];
+  for (let j = 0; j < plums.count; j++) plums.setColorAt(j, new THREE.Color(shades[j % 4]));
+  steppingPathGroup.add(plums);
+
+  // Keep the loose petals, including their original seeded placement.
+  const firstLoose = 20;
+  const fallenCount = 36 - firstLoose;
   const fallenMat = new THREE.MeshStandardMaterial({
     map: createBlossomPetalTexture('blush'),
     emissive: 0xff8ea8,
@@ -654,10 +745,10 @@ export function buildChapterProps(): ChapterProps {
     side: THREE.DoubleSide,
   });
   const fallenInst = new THREE.InstancedMesh(petalGeo, fallenMat, fallenCount);
-  fallenInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
   const fr = seededRand(808);
   const fpPalette = [new THREE.Color(0xff94b4), new THREE.Color(0xffd0de), new THREE.Color(0xfff6ee)];
-  for (let i = 0; i < fallenCount; i++) {
+  for (let i = 0; i < fallenCount + firstLoose; i++) {
     const st = stoneSpecs[i % stoneSpecs.length];
     const onStone = i % 3 !== 0;
     const fx = st[0] + (fr() - 0.5) * (onStone ? 0.44 : 0.92);
@@ -666,8 +757,9 @@ export function buildChapterProps(): ChapterProps {
     rimDummy.rotation.set(-Math.PI * 0.5 + (fr() - 0.5) * 0.03, (fr() - 0.5) * 0.04, fr() * Math.PI * 2);
     rimDummy.scale.setScalar(0.88 + fr() * 0.72);
     rimDummy.updateMatrix();
-    fallenInst.setMatrixAt(i, rimDummy.matrix);
-    fallenInst.setColorAt(i, fpPalette[i % 3]);
+    if (i < firstLoose) continue;
+    fallenInst.setMatrixAt(i - firstLoose, rimDummy.matrix);
+    fallenInst.setColorAt(i - firstLoose, fpPalette[i % 3]);
   }
   fallenInst.instanceMatrix.needsUpdate = true;
   if (fallenInst.instanceColor) fallenInst.instanceColor.needsUpdate = true;
@@ -755,7 +847,9 @@ export function buildChapterProps(): ChapterProps {
     dt: number,
     weights: number[],
     isNarrow: boolean,
-    pointerNDC: THREE.Vector2
+    pointerNDC: THREE.Vector2,
+    camera: THREE.PerspectiveCamera,
+    bufferHeight: number
   ) => {
     const w0 = weights[0] ?? 0; // 霜窑: wind chime
     const w1 = weights[1] ?? 0; // 惊梅: plum/sakura bough
@@ -846,20 +940,36 @@ export function buildChapterProps(): ChapterProps {
     steppingPathGroup.visible = pathW > 0.02;
     if (steppingPathGroup.visible) {
       steppingPathGroup.position.y = -(1 - pathW) * 0.24;
-      // An eddy lifts each blossom just above the wet stones, then lets it settle.
-      for (let j = 0; j < plumCount; j++) {
-        const [x, z] = stoneSpecs[1 + j * 2];
-        const phase = clock * (0.92 + j * 0.06) + j * 4.1;
-        const lift = (0.5 - 0.5 * Math.cos(phase)) ** 2;
-        plumPose.position.set(x + 0.16 * Math.sin(phase), -2.625 + 0.38 * lift, z + 0.10 * Math.cos(phase));
-        plumPose.rotation.set(-1.36 + lift * 0.94, 0.24 * Math.sin(phase), phase * 0.5);
-        plumPose.scale.setScalar((0.68 + lift * 0.25) * pathW);
+      // Estimate the largest flower in device pixels, with hysteresis for orbit zoom.
+      const eye = camera.position;
+      const distance = Math.hypot(Math.max(0, Math.abs(eye.x) - 3), eye.y + 2.45, eye.z - 1.26);
+      const diameter = 0.16 * bufferHeight * camera.projectionMatrix.elements[5] / Math.max(0.1, distance);
+      if (diameter > 42) plums.geometry = nearPlum;
+      else if (diameter < 34) plums.geometry = farPlum;
+      // A short breeze followed by a longer rest. The flower tilts into
+      // the current as it rises, then lies nearly flat on the wet stone.
+      for (let j = 0; j < plums.count; j++) {
+        const drifting = j < 4;
+        const [x, z] = stoneSpecs[drifting ? 1 + j * 2 : (j - 3) * 2];
+        const phase = clock * (0.82 + j * 0.045) + j * 4.1;
+        const lift = drifting ? (0.5 - 0.5 * Math.cos(phase)) ** 2 : 0;
+        const sway = Math.sin(phase);
+        const dx = drifting ? 0.17 * sway : 0.21 * (j % 2 ? 1 : -1);
+        const height = -2.655 + lift * (0.29 + 0.04 * j);
+        plumPose.position.set(x + dx, height, z + (drifting ? 0.09 * Math.cos(phase) : 0.065));
+        plumPose.rotation.set(-1.45 + lift * 1.08, 0.09 + 0.26 * sway * lift,
+          j * 1.7 + (drifting ? 0.42 * phase + 0.19 * sway : 0));
+        plumPose.scale.setScalar((drifting ? 0.97 + 0.09 * Math.cos(j * 2) : 0.64) * pathW);
         plumPose.updateMatrix();
-        for (let k = 0; k < 5; k++) {
-          fallenInst.setMatrixAt(j * 5 + k, petalMatrix.multiplyMatrices(plumPose.matrix, petalSpokes[k]));
-        }
+        plums.setMatrixAt(j, plumPose.matrix);
+        plumPose.position.y = -2.665;
+        plumPose.rotation.set(-Math.PI / 2, 0, 0);
+        plumPose.scale.multiplyScalar(1 - 0.8 * lift);
+        plumPose.updateMatrix();
+        shadows.setMatrixAt(j, plumPose.matrix);
       }
-      fallenInst.instanceMatrix.needsUpdate = true;
+      plums.instanceMatrix.needsUpdate = true;
+      shadows.instanceMatrix.needsUpdate = true;
     }
 
     // Ch 4: 14 GPU-Instanced Sculpted Lotus Lanterns floating on the visible river

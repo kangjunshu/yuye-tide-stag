@@ -379,7 +379,7 @@ export class TideStage {
     key.position.set(-4.2, 6.0, 6.8);
     this.scene.add(key);
 
-    const rim = new THREE.DirectionalLight(0x9ce2f0, 0.86);
+    const rim = new THREE.DirectionalLight(0x9ce2f0, 0.94);
     rim.position.set(4.5, 4.0, -3.8);
     this.scene.add(rim);
 
@@ -689,7 +689,7 @@ export class TideStage {
     // Skip bloom completely in bright daytime Ch 0!
     this.bloomPass.enabled = this.smoothBloom > 0.04;
     // Fade in the existing highlight pass at its activation threshold.
-    this.bloomPass.strength = this.smoothBloom * 1.08 *
+    this.bloomPass.strength = this.smoothBloom * 1.12 *
       THREE.MathUtils.smoothstep(this.smoothBloom, 0.04, 0.10);
     this.scene.environmentIntensity = 0.36 - this.smoothNight * 0.12;
     this.lanternLight.intensity = 0.28 + this.smoothLanternGlow * 0.72;
@@ -705,7 +705,8 @@ export class TideStage {
     this.mirror.update(this.clock, dt, this.smoothMirror, this.smoothLanternGlow);
     this.qiStreams.update(this.clock * 0.92, this.smoothPointerWorld, this.smoothPointerVel, this.smoothAurora);
     this.motes.update(this.clock, this.smoothNight);
-    this.props.update(this.clock, dt, this.propWeights, isNarrow, this.pointerNDC);
+    this.props.update(this.clock, dt, this.propWeights, isNarrow, this.pointerNDC,
+      this.camera, this.renderer.domElement.height);
 
     let destX = isNarrow ? tgt.stagXMobile : tgt.stagXDesktop;
     let destZ = tgt.stagZ;
